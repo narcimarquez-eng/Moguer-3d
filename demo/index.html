@@ -98,10 +98,14 @@ function quad(arr, a, b, y0, y1, color) {
   for (const i of [0, 1, 2, 0, 2, 3]) { arr.pos.push(...P[i]); arr.col.push(...color); }
 }
 const M = { pos: [], col: [] };
-const zocalo = new THREE.Color(0xb7a58a);
+const zocaloGris = new THREE.Color(0xb7a58a);
+const rgb = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
 for (const c of esc.casas) {
   const r = c.r, y0 = c.b - 1.0, y1 = c.b + c.h;
-  const blanco = new THREE.Color(blancos[(r.length * 7 + Math.round(c.b * 10)) % blancos.length]);
+  // si la casa tiene foto, todos sus muros llevan el color de pared y de zócalo sacado de ella
+  const info = c.ref && esc.fotos[c.ref];
+  const blanco = info ? rgb(info.pared) : new THREE.Color(blancos[(r.length * 7 + Math.round(c.b * 10)) % blancos.length]);
+  const zocalo = info ? rgb(info.zocalo) : zocaloGris;
   const conFoto = new Set();
   if (c.f) for (const [a, b] of c.f) conFoto.add(`${a}|${b}`).add(`${b}|${a}`);
   for (let k = 0; k < r.length; k++) {
@@ -118,19 +122,24 @@ for (const c of esc.casas) {
   for (let k = 0; k < sp.count; k++) { const x = sp.getX(k), zz = -sp.getY(k); pos.push(x, y1, zz); uvs.push(...uvOrto(x, zz)); }
   const ix = sg.index.array;
   techos.push({ pos, uvs, ix });
-  // fachada con foto: las aristas seguidas, la foto repartida por su longitud
+  // fachada con foto: las aristas seguidas. La foto enderezada tiene sus proporciones reales: si a la
+  // altura de la casa le corresponde un ancho parecido al de la fachada, se ajusta; si la fachada es
+  // mucho más larga, la foto se repite en vez de estirarse.
   if (c.f && c.foto) {
     const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = largos.reduce((s, v) => s + v, 0);
+    const anchoFoto = info && info.asp ? info.asp * c.h : total;
+    const veces = total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1;
     let u = 0;
     const g = fotosGeo.get(c.foto) || { pos: [], uv: [] };
     c.f.forEach(([a, b], i) => {
-      const u1 = u + largos[i] / total;
+      const u1 = u + veces * largos[i] / total;
       const P = [[a[0], c.b, a[1], u, 0], [b[0], c.b, b[1], u1, 0], [b[0], y1, b[1], u1, 1], [a[0], y1, a[1], u, 1]];
       for (const k of [0, 1, 2, 0, 2, 3]) { g.pos.push(P[k][0], P[k][1], P[k][2]); g.uv.push(P[k][3], P[k][4]); }
       // por debajo de la foto, hasta el suelo, zócalo
       quad(M, a, b, y0, c.b, zocalo.toArray());
       u = u1;
     });
+    g.pared = blanco;
     fotosGeo.set(c.foto, g);
   }
 }
@@ -161,9 +170,10 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
   g.computeVertexNormals();
   const t = await tex(`fotos/${ref}.jpg`);
+  t.wrapS = THREE.RepeatWrapping;
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
   m.receiveShadow = true;
-  m.userData.blanco = new THREE.MeshLambertMaterial({ color: 0xf4f1ea, side: THREE.DoubleSide });
+  m.userData.blanco = new THREE.MeshLambertMaterial({ color: d.pared, side: THREE.DoubleSide });
   m.userData.foto = m.material;
   scene.add(m); fotoMallas.push(m);
 }));

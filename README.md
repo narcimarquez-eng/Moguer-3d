@@ -8,7 +8,10 @@ Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
 
 - Relieve del MDT02 (2 m) con la ortofoto PNOA encima.
 - 574 partes de edificio del Catastro, con su altura según el número de plantas. Las azoteas y los tejados llevan la ortofoto.
-- 26 casas de la calle Andalucía con su **foto de fachada del Catastro** pegada en el muro que da a la calle. Las fotos se recortan solas (cielo arriba, suelo y bordes) y se reparten por todo el ancho de la fachada.
+- 26 casas de la calle Andalucía con su **foto de fachada del Catastro** pegada en el muro que da a la calle.
+  - Las fotos se **enderezan** (`scripts/enderezar.py`): se buscan las líneas rectas de la foto, los puntos de fuga de las verticales y de las horizontales de la fachada, y con ellos el giro de la cámara; la foto se pone de frente con sus proporciones reales y se recorta a la fachada. Sale bien en 25 de las 26; la otra se recorta sin enderezar. Comparación en `demo/capturas/fotos_enderezadas.jpg`.
+  - Si la fachada es bastante más larga que lo que sale en la foto (a la altura de la casa), la foto se **repite** en lugar de estirarse.
+  - El resto de muros de la casa se pintan con el **color de pared y de zócalo** sacado de su foto.
 
 Se abre con `demo/index.html` desde un servidor web (no funciona abriendo el archivo directamente, porque carga `escena.json` y las fotos). Botones: **A pie** (WASD o flechas y arrastrar para mirar) o **Desde el aire**, y **Fotos** para comparar con los muros en blanco. Capturas en `demo/capturas/`.
 

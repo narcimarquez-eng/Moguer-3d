@@ -1,0 +1,190 @@
+"""Endereza una foto de fachada del Catastro para verla de frente y saca sus colores.
+
+Las fotos están hechas desde la acera y en diagonal. Se buscan los segmentos rectos de la foto
+(LSD de OpenCV) y, con RANSAC, el punto de fuga de las verticales (esquinas, jambas, bajantes) y el
+de las horizontales de la fachada principal (cornisas, balcones, dinteles). Con los dos puntos de
+fuga y una focal (deducida de que las dos direcciones son perpendiculares, o supuesta si no se puede)
+se conoce el giro de la cámara respecto a la fachada, y con él la homografía que la pone de frente,
+con sus proporciones reales. Se recorta a la zona donde hay líneas de la fachada.
+
+enderezar(ruta) -> dict con 'img' (PIL, enderezada y recortada), 'aspecto' (ancho/alto real),
+'pared' y 'zocalo' (RGB), 'ok' (si se pudo enderezar) y 'motivo'.
+"""
+import math
+import numpy as np, cv2
+from PIL import Image, ImageFile
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+rng = np.random.default_rng(7)
+
+
+def segmentos(gris):
+    lsd = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD)
+    s = lsd.detect(gris)[0]
+    if s is None: return np.zeros((0, 4))
+    s = s.reshape(-1, 4)
+    lon = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1])
+    return s[lon > max(gris.shape) * 0.03]
+
+
+def homog(s):
+    p = np.c_[s[:, 0:2], np.ones(len(s))]; q = np.c_[s[:, 2:4], np.ones(len(s))]
+    return np.cross(p, q)
+
+
+def ransac_fuga(s, iters=1500, tol_deg=1.5):
+    """Punto de fuga (homogéneo) que explica más longitud de segmentos, y la máscara de los que lo explican."""
+    if len(s) < 4: return None, np.zeros(len(s), bool)
+    L = homog(s); lon = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1])
+    mid = (s[:, 0:2] + s[:, 2:4]) / 2; dirs = (s[:, 2:4] - s[:, 0:2]) / lon[:, None]
+    tol = math.radians(tol_deg); mejor, mpeso, mmask = None, 0, None
+    pr = lon / lon.sum()
+    for _ in range(iters):
+        i, j = rng.choice(len(s), 2, replace=False, p=pr)
+        v = np.cross(L[i], L[j])
+        if np.abs(v).max() < 1e-12: continue
+        mask = consistentes(v, mid, dirs, tol)
+        peso = lon[mask].sum()
+        if peso > mpeso: mejor, mpeso, mmask = v, peso, mask
+    if mejor is None: return None, np.zeros(len(s), bool)
+    # ajuste final: punto que minimiza la distancia a todas las rectas consistentes
+    A = L[mmask] / np.linalg.norm(L[mmask][:, :2], axis=1)[:, None]
+    _, _, vt = np.linalg.svd(A * lon[mmask][:, None])
+    v = vt[-1]
+    return v, consistentes(v, mid, dirs, tol)
+
+
+def consistentes(v, mid, dirs, tol):
+    if abs(v[2]) > 1e-9:
+        d = v[:2] / v[2] - mid
+        n = np.linalg.norm(d, axis=1) + 1e-9; d = d / n[:, None]
+    else:
+        d = np.tile(v[:2] / (np.linalg.norm(v[:2]) + 1e-12), (len(mid), 1))
+    c = np.abs((d * dirs).sum(1))
+    return c > math.cos(tol)
+
+
+def colores(img):
+    a = np.asarray(img).reshape(-1, 3).astype(np.float32)
+    h = img.height
+    arr = np.asarray(img).astype(np.float32)
+    alto = arr[int(h * .1):int(h * .75)].reshape(-1, 3)
+    alto = alto[(alto.sum(1) > 60)]
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
+    _, lab, cen = cv2.kmeans(alto[::7].copy(), 3, None, crit, 2, cv2.KMEANS_PP_CENTERS)
+    cuenta = np.bincount(lab.ravel(), minlength=3)
+    # la pared es el grupo grande más claro (las casas de Moguer son casi todas encaladas)
+    orden = sorted(range(3), key=lambda k: -(cuenta[k] * (0.5 + cen[k].mean() / 255)))
+    pared = cen[orden[0]]
+    # la foto suele estar en sombra o subexpuesta: se aclara sin cambiar el tono (cal, albero, almagra)
+    g = min(1.45, 238 / max(pared.max(), 1))
+    pared = np.clip(pared * g, 0, 255)
+    bajo = arr[int(h * .86):int(h * .97)].reshape(-1, 3)
+    zocalo = np.median(bajo, axis=0) * g if len(bajo) else pared * .7
+    zocalo = np.clip(zocalo, 0, 255)
+    return [int(x) for x in pared], [int(x) for x in zocalo]
+
+
+def recorte_simple(im):
+    a = np.asarray(im).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    cielo = (b > r + 25) & (b > 110)
+    w = a.shape[1]; c0, c1 = int(w * .12), int(w * .88)
+    frac = cielo[:, c0:c1].mean(axis=1); top = 0
+    for y in range(a.shape[0] // 2):
+        if frac[y] < .25: top = y; break
+    return im.crop((c0, top, c1, int(a.shape[0] * .9)))
+
+
+def enderezar(ruta, ancho_salida=768):
+    im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
+    a = np.asarray(im); h, w = a.shape[:2]
+    gris = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    s = segmentos(gris)
+    ang = np.degrees(np.arctan2(s[:, 3] - s[:, 1], s[:, 2] - s[:, 0])) % 180
+    vert = s[np.abs(ang - 90) < 20]; hor = s[np.abs(ang - 90) > 25]
+
+    def falla(motivo):
+        r = recorte_simple(im); p, z = colores(r)
+        return {'img': r, 'aspecto': None, 'pared': p, 'zocalo': z, 'ok': False, 'motivo': motivo}
+
+    vv, mv = ransac_fuga(vert)
+    vh, mh = ransac_fuga(hor)
+    if vv is None or mv.sum() < 4: return falla('pocas verticales')
+    if vh is None or mh.sum() < 5: return falla('pocas horizontales')
+    c = np.array([w / 2, h / 2])
+
+    def ki(f): return np.linalg.inv(np.array([[f, 0, c[0]], [0, f, c[1]], [0, 0, 1]]))
+    f = None
+    if abs(vv[2]) > 1e-9 and abs(vh[2]) > 1e-9:
+        f2 = -np.dot(vv[:2] / vv[2] - c, vh[:2] / vh[2] - c)
+        if f2 > 0 and 0.5 * w < math.sqrt(f2) < 2.5 * w: f = math.sqrt(f2)
+    if f is None: f = 0.9 * max(w, h)
+    Ki = ki(f); K = np.linalg.inv(Ki)
+    r2 = Ki @ vv; r2 /= np.linalg.norm(r2)
+    if r2[1] < 0: r2 = -r2                       # hacia abajo en la imagen
+    r1 = Ki @ vh; r1 -= r2 * np.dot(r1, r2); r1 /= np.linalg.norm(r1)
+    if r1[0] < 0: r1 = -r1                       # hacia la derecha
+    r3 = np.cross(r1, r2)
+    if r3[2] < 0: return falla('orientación imposible')
+    giro = math.degrees(math.acos(min(1, abs(r3[2]))))
+    if giro > 70: return falla(f'fachada demasiado de lado ({giro:.0f}°)')
+    H = K @ np.column_stack([r1, r2, r3])        # (s, t, 1) del plano de la fachada -> imagen
+    Hi = np.linalg.inv(H)
+
+    def plano(p):
+        q = np.c_[p, np.ones(len(p))] @ Hi.T
+        return q[:, :2] / q[:, 2:3]
+    ph = plano(np.r_[hor[mh][:, 0:2], hor[mh][:, 2:4]])
+    pv = plano(np.r_[vert[mv][:, 0:2], vert[mv][:, 2:4]])
+    s0, s1 = np.percentile(ph[:, 0], [3, 97])
+    t0 = np.percentile(ph[:, 1], 2)
+    t1 = max(np.percentile(pv[:, 1], 98), np.percentile(ph[:, 1], 98))
+    ds, dt = s1 - s0, t1 - t0
+    if ds <= 0 or dt <= 0: return falla('recuadro vacío')
+    s0 -= ds * .02; s1 += ds * .02; t0 -= dt * .03; t1 += dt * .02
+    asp = (s1 - s0) / (t1 - t0)
+    if not 0.25 < asp < 6: return falla(f'proporción rara ({asp:.2f})')
+    W = ancho_salida; Hh = int(round(W / asp))
+    if Hh > 1400: Hh = 1400; W = int(round(Hh * asp))
+    S = np.array([[(s1 - s0) / W, 0, s0], [0, (t1 - t0) / Hh, t0], [0, 0, 1]])
+    M = H @ S                                    # píxel de salida -> píxel de la foto
+    out = cv2.warpPerspective(a, M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
+    val = cv2.warpPerspective(np.full((h, w), 255, np.uint8), M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_NEAREST)
+    # quitar bordes sin foto: se va comiendo el lado con más hueco hasta que casi no queda
+    ok_ = val > 0
+    y0, y1, x0, x1 = 0, Hh, 0, W
+    while True:
+        r = ok_[y0:y1, x0:x1]
+        if r.size == 0 or (~r).mean() < .004: break
+        lados = [(~r[0]).mean(), (~r[-1]).mean(), (~r[:, 0]).mean(), (~r[:, -1]).mean()]
+        k = int(np.argmax(lados)); paso = max(1, int((y1 - y0 if k < 2 else x1 - x0) * .01))
+        if k == 0: y0 += paso
+        elif k == 1: y1 -= paso
+        elif k == 2: x0 += paso
+        else: x1 -= paso
+    if (y1 - y0) * (x1 - x0) < .4 * W * Hh: return falla('se sale de la foto')
+    out = out[y0:y1, x0:x1]
+    img = Image.fromarray(out)
+    p, z = colores(img)
+    return {'img': img, 'aspecto': img.width / img.height, 'pared': p, 'zocalo': z, 'ok': True,
+            'motivo': f'giro {giro:.0f}°, focal {f / w:.2f}·ancho'}
+
+
+if __name__ == '__main__':
+    import sys, os, glob
+    from PIL import ImageDraw
+    fs = sorted(glob.glob(os.path.join(sys.argv[1], '*.jpg')))
+    W, Hc = 260, 200; filas = []
+    for fn in fs:
+        r = enderezar(fn)
+        print(os.path.basename(fn)[:7], r['ok'], r['motivo'], r['pared'], r['zocalo'])
+        a = Image.open(fn).convert('RGB'); a.thumbnail((W, Hc)); b = r['img'].copy(); b.thumbnail((W, Hc))
+        fila = Image.new('RGB', (W * 2 + 60, Hc + 16), 'white'); fila.paste(a, (0, 0)); fila.paste(b, (W + 10, 0))
+        d = ImageDraw.Draw(fila); d.rectangle([2 * W + 20, 10, 2 * W + 50, 40], fill=tuple(r['pared']))
+        d.rectangle([2 * W + 20, 50, 2 * W + 50, 80], fill=tuple(r['zocalo']))
+        d.text((2, Hc + 2), os.path.basename(fn)[:7] + ('  ' + r['motivo']), fill='black')
+        filas.append(fila)
+    cols = 2; rows = (len(filas) + cols - 1) // cols
+    hoja = Image.new('RGB', (cols * filas[0].width, rows * filas[0].height), 'white')
+    for i, f in enumerate(filas): hoja.paste(f, ((i % cols) * f.width, (i // cols) * f.height))
+    hoja.save(sys.argv[2], quality=80)

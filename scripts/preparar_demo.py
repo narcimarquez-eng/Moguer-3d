@@ -43,23 +43,15 @@ for e in osm['elements']:
                        'p': [[round(x - CX, 2), round(-(y - CY), 2)] for x, y in pts], 'ls': ls})
 L = next(c['ls'] for c in calles if c['id'] == CALLE)
 
-# --- fotos: recorta el cielo de arriba y un poco de suelo y bordes
+# --- fotos: enderezadas de frente (scripts/enderezar.py), con su proporción y sus colores
+sys.path.insert(0, os.path.dirname(__file__))
+from enderezar import enderezar
 def recortar(ref):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
     if not os.path.exists(src): return None
-    im = Image.open(src).convert('RGB')
-    im.thumbnail((1024, 1024))
-    a = np.asarray(im).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    cielo = (b > r + 25) & (b > 110)
-    w = a.shape[1]; c0, c1 = int(w * .12), int(w * .88)
-    frac = cielo[:, c0:c1].mean(axis=1)
-    top = 0
-    for y in range(a.shape[0] // 2):
-        if frac[y] < .25: top = y; break
-    bot = int(a.shape[0] * .90)
-    im = im.crop((c0, top, c1, bot))
-    im.save(os.path.join(OUT, 'fotos', ref + '.jpg'), quality=82)
-    return [im.width, im.height]
+    r = enderezar(src)
+    r['img'].save(os.path.join(OUT, 'fotos', ref + '.jpg'), quality=82)
+    return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': r['ok']}
 
 # --- casas
 casas = []
