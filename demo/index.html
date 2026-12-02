@@ -50,6 +50,7 @@
     <div class="lienzo" id="edLienzo"><img id="edImg" alt="Foto enderezada de la fachada"><svg id="edSvg"></svg></div>
     <div class="dato" id="edSelInfo">Toca un recuadro para moverlo; arrastra sus esquinas para cambiar el tamaño. Con un botón de «Añadir» elegido, arrastra sobre la foto para dibujar uno nuevo.</div>
     <div><button id="edBorrar">Borrar el seleccionado</button><select id="edTipo" aria-label="Tipo del seleccionado"><option value="balcon">balcón</option><option value="ventana">ventana</option><option value="balconera">balconera</option><option value="puerta">puerta</option><option value="reja">reja</option><option value="tapar">tapar</option></select><button id="edDeshacer">Volver a lo detectado</button></div>
+    <div class="dato">Fachada: <select id="edModo" aria-label="Cómo se hace la fachada"><option value="">automática</option><option value="foto">la foto (aunque sea mala)</option><option value="simulada">simulada en Python (colores y medidas de la foto)</option></select> <span id="edModoAhora"></span></div>
   </section>
   <section id="edSinFachada" class="dato">Esta casa no tiene fachada con foto en esta prueba (solo las de la calle Andalucía). Puedes elegir una foto de las cercanas para ella y guardar una nota.</section>
   <section><h3>Fotos del Catastro: la suya y las cercanas</h3>
@@ -446,6 +447,9 @@ function abrir(ci, claveTocada) {
     $('#edImg').src = `fotos/${clave}.webp`;
   }
   $('#edNota').value = ed.nota;
+  ed.modo = guardada ? guardada.modo || '' : '';
+  $('#edModo').value = ed.modo;
+  $('#edModoAhora').textContent = info ? (info.simulada ? '(ahora: simulada)' : info.tipo ? '(ahora: fachada tipo, la foto no sirve)' : '(ahora: foto)') : '';
   miniaturas();
   estado(guardada ? `Guardada el ${new Date(guardada.actualizado).toLocaleString('es-ES')}.` : '');
   $('#ed').classList.add('abierto');
@@ -574,7 +578,7 @@ function fotoElegida() { $('#edFotoElegida').textContent = ed.foto ? `Foto elegi
 
 // --- guardar, copiar, descargar
 function paquete() {
-  return { ref: ed.ref, nota: $('#edNota').value.trim(), foto: ed.foto || null,
+  return { ref: ed.ref, nota: $('#edNota').value.trim(), foto: ed.foto || null, modo: $('#edModo').value || null,
     elementos: ed.elementos ? ed.elementos.map(e => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v]))) : null,
     actualizado: new Date().toISOString() };
 }

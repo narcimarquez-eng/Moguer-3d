@@ -90,10 +90,33 @@ def detectar(img, z, plantas):
             abajo_m = m(yy + hh); arriba_m = m(yy)
             if arriba_m - abajo_m > 3.2 or arriba_m - abajo_m < .6: continue
             u0, u1 = x * escala_u, (x + ww) * escala_u
+            if k == 0 and abajo_m < .35:
+                # ¿llega de verdad al suelo? En una puerta lo de abajo es del mismo color que el resto del
+                # hueco; bajo una ventana hay zócalo o pared. Si no es puerta, se busca dónde empieza el hueco.
+                cx0, cx1 = x + ww // 4, x + 3 * ww // 4
+                fila_m = lambda mm: int(round((1 - np.interp(mm, [p[1] for p in z['v']], [p[0] for p in z['v']])) * (h - 1)))
+                arriba_col = np.median(a[fila_m(min(arriba_m - .2, 1.8)):fila_m(1.0), cx0:cx1].reshape(-1, 3), 0) if fila_m(1.0) > fila_m(min(arriba_m - .2, 1.8)) else None
+                if arriba_col is not None:
+                    base_col = lambda mm, c0, c1: np.median(a[fila_m(mm + .1):fila_m(mm) + 1, c0:c1].reshape(-1, 3), 0)
+                    dif = lambda mm: np.linalg.norm(base_col(mm, cx0, cx1) - arriba_col)
+                    # el zócalo del resto de la fachada (fuera del hueco), a la misma altura
+                    fuera = np.ones(w, bool); fuera[max(0, x - 5):x + ww + 5] = False
+                    franja = a[fila_m(.3):fila_m(.1) + 1][:, fuera].reshape(-1, 3)
+                    zoc_col = np.median(franja, 0) if len(franja) else arriba_col
+                    abajo = base_col(.15, cx0, cx1)
+                    es_ventana = np.linalg.norm(abajo - zoc_col) + 10 < np.linalg.norm(abajo - arriba_col)
+                    if es_ventana or dif(.15) > 45:          # abajo es zócalo o pared: ventana
+                        alfeizar = next((mm for mm in np.arange(.2, 1.6, .05) if dif(mm) < 30), .9)
+                        abajo_m = round(float(alfeizar), 2)
+            # ¿tiene barrotes? (muchas rayas verticales dentro del hueco): entonces lleva reja en 3D
+            barras = gx_all[yy:yy + hh, x:x + ww].mean() if hh > 0 and ww > 0 else 0
             if k == 0:
                 if abajo_m < .35:
                     clase, abajo_m = 'puerta', 0.0
                     elems.append({'tipo': 'puerta', 'u0': u0, 'u1': u1, 'y0': 0, 'y1': arriba_m})
+                    if barras > .22:                         # ventana de reja hasta el suelo
+                        elems.append({'tipo': 'reja', 'u0': (x - 2) * escala_u, 'u1': (x + ww + 2) * escala_u,
+                                      'y0': .12, 'y1': arriba_m + .05})
                 else:
                     clase = 'ventana'
                     elems.append({'tipo': 'reja', 'u0': (x - 2) * escala_u, 'u1': (x + ww + 2) * escala_u,

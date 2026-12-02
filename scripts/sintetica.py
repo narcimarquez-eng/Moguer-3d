@@ -29,6 +29,20 @@ def nitidez(img, z):
     return bool(lv < 140 or pxm < 42), pxm, lv
 
 
+def nitidez_bordes(img, z):
+    """Nitidez medida solo donde hay bordes (jambas, rejas, molduras), a 40 px/m: una pared lisa y blanca no
+    la baja. Es la pendiente media del borde: alta si los bordes son netos, baja si están corridos."""
+    a = np.asarray(img.convert('RGB')); g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    l = z['filas']['lineas']; pxm = (l[0] - l[-1]) / z['hf']
+    k = 40 / pxm
+    if k < 1: g = cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    gf = g.astype(np.float32)
+    mag = np.hypot(cv2.Sobel(gf, cv2.CV_32F, 1, 0), cv2.Sobel(gf, cv2.CV_32F, 0, 1))
+    bordes = cv2.Canny(g, 40, 100) > 0
+    if bordes.sum() < 50: return 0.0
+    return float(np.median(mag[bordes]))
+
+
 def _vde(V):
     V = np.array(V); o = np.argsort(V[:, 1])
     return lambda m: float(np.interp(m, V[o, 1], V[o, 0]))
@@ -217,3 +231,101 @@ def fachada_tipo(ancho_m, plantas, pared, zocalo, semilla=1):
     el.append({'tipo': 'cornisa', 'y': hf, 'color': [int(v) for v in np.clip(pared * .95, 0, 255)]})
     img = Image.fromarray(np.dstack([np.clip(out, 0, 255).astype(np.uint8), np.full((H, W), 255, np.uint8)]), 'RGBA')
     return img, [[0.0, 0.0], [round(hf / ytop, 4), hf], [1.0, ytop]], hf, el
+
+
+def simular(img_rgba, z, elems, pared, ancho_m, semilla=1):
+    """Para una foto muy mala: la fachada se dibuja entera en Python con lo que se ha podido sacar de ella.
+
+    Misma distribución que la foto (u a lo ancho, v según sus puntos de control), así que la geometría, los
+    balcones en 3D y el editor siguen valiendo, y se puede comparar con la foto. Se dibuja:
+    - la pared con el color de la cal (aclarado) y un enlucido fino;
+    - el zócalo con su altura y color (de la foto si se ve; si no, 70 cm del color de la franja baja);
+    - cornisa e impostas;
+    - cada hueco detectado: recercado si en la foto el borde tiene otro color; puertas de madera con
+      cuarterones; ventanas y balconeras con marco y cristales; persianas con lamas.
+    El contorno de arriba (pretil, remates) se copia de la foto."""
+    rng = np.random.default_rng(semilla)
+    foto = np.asarray(img_rgba.convert('RGB'))
+    alfa_f = np.asarray(img_rgba.getchannel('A')) if img_rgba.mode == 'RGBA' else np.full(foto.shape[:2], 255, np.uint8)
+    hf_, wf_ = foto.shape[:2]
+    ytop = z['v'][-1][1]
+    W = int(min(2048, max(256, ancho_m * PX_M))); H = int(min(2048, max(256, ytop * PX_M)))
+    vde = _vde(z['v'])
+    fila = lambda m: int(round((1 - vde(m)) * (H - 1))); col = lambda u: int(round(u * (W - 1)))
+    filaF = lambda m: int(round((1 - vde(m)) * (hf_ - 1))); colF = lambda u: int(round(u * (wf_ - 1)))
+    pared = np.array(pared, np.float32)
+    cal = cal_de_foto(foto, z); gan = float(np.clip(pared.mean() / max(1, cal.mean()), 1, 1.6))
+    out = np.tile(pared, (H, W, 1)) + (_grano(H, W, 14, 1.4, rng) + _grano(H, W, .7, 1.2, rng))[..., None]
+    # zócalo
+    zc = zocalo_de_foto(foto, z, elems, cal)
+    if zc: alto_z, cz = zc['alto'], np.clip(zc['color'] * gan, 0, 255)
+    else:
+        bajo = foto[int(hf_ * .9):].reshape(-1, 3)
+        cz = np.clip(np.median(bajo, 0) * gan * .92, 0, 255) if len(bajo) else pared * .85
+        alto_z = .7
+    zy = fila(alto_z)
+    out[zy:] = cz + _grano(H - zy, W, 1, 3, rng)[..., None]
+    out[max(0, zy - 4):zy] = np.minimum(255, cz * 1.1); out[zy:zy + 2] = cz * .8
+    for e in elems:
+        if e['tipo'] == 'cornisa':
+            cc = np.clip(np.array(e['color'], np.float32), 0, 255)
+            out[fila(e['y'] + .02):fila(e['y'] - .3)] = cc; out[fila(e['y'] - .3) - 3:fila(e['y'] - .3)] = cc * .7
+        elif e['tipo'] == 'imposta':
+            out[fila(e['y'] + .04):fila(e['y'] - .1)] = pared * .93; out[fila(e['y'] - .1) - 2:fila(e['y'] - .1)] = pared * .75
+    madera0 = np.array([92, 60, 38], np.float32); vid = np.array([38, 46, 56], np.float32)
+    # plantas sin ningún hueco: se completan con lo más probable (vanos de unos 3,2 m: puerta en el centro y
+    # ventanas con reja en la planta baja; balconera con balcón en las altas). Salen también en 3D.
+    nuevos = []
+    hf = z['hf']; plantas = max(1, round(hf / 3.2)); n = max(1, round(ancho_m / 3.2))
+    for k in range(plantas):
+        y0p, y1p = 3.2 * k, 3.2 * (k + 1)
+        if any(e['tipo'] == 'hueco' and y0p - .2 <= e['y0'] < y1p - .5 for e in elems): continue
+        for i in range(n):
+            c = (i + .5) / n; du = lambda m: m / ancho_m
+            if k == 0 and i == n // 2:
+                nuevos += [{'tipo': 'hueco', 'clase': 'puerta', 'u0': c - du(.6), 'u1': c + du(.6), 'y0': 0.0, 'y1': 2.5},
+                           {'tipo': 'puerta', 'u0': c - du(.6), 'u1': c + du(.6), 'y0': 0, 'y1': 2.5}]
+            elif k == 0:
+                nuevos += [{'tipo': 'hueco', 'clase': 'ventana', 'u0': c - du(.55), 'u1': c + du(.55), 'y0': .9, 'y1': 2.4},
+                           {'tipo': 'reja', 'u0': c - du(.6), 'u1': c + du(.6), 'y0': .85, 'y1': 2.45}]
+            else:
+                y = y0p + .05
+                nuevos += [{'tipo': 'hueco', 'clase': 'balconera', 'u0': c - du(.5), 'u1': c + du(.5), 'y0': y, 'y1': y + 2.2},
+                           {'tipo': 'balcon', 'u0': c - du(.8), 'u1': c + du(.8), 'y': y, 'alto': 1.0, 'vuelo': .5}]
+    for e in nuevos: e['supuesto'] = True
+    elems = list(elems) + nuevos
+    for e in elems:
+        if e['tipo'] != 'hueco': continue
+        x0, x1, y0, y1 = col(e['u0']), col(e['u1']), fila(e['y1']), fila(e['y0'])
+        if x1 - x0 < 4 or y1 - y0 < 4: continue
+        fx0, fx1, fy0, fy1 = colF(e['u0']), colF(e['u1']), filaF(e['y1']), filaF(e['y0'])
+        dentro = foto[fy0:fy1, fx0:fx1].reshape(-1, 3)
+        cint = np.median(dentro, 0).astype(np.float32) * gan if len(dentro) else madera0
+        b = max(2, int(.12 * (fx1 - fx0)))
+        anillo = np.concatenate([foto[max(0, fy0 - b):fy0, fx0:fx1].reshape(-1, 3), foto[fy0:fy1, max(0, fx0 - b):fx0].reshape(-1, 3),
+                                 foto[fy0:fy1, fx1:fx1 + b].reshape(-1, 3)])
+        if len(anillo) > 10:
+            ca = np.clip(np.median(anillo, 0).astype(np.float32) * gan, 0, 255)
+            if np.linalg.norm(ca - pared) > 40:                       # recercado de color (albero, almagra…)
+                r_ = int(.12 * PX_M); out[max(0, y0 - r_):y1, max(0, x0 - r_):min(W, x1 + r_)] = ca
+        if e['clase'] == 'puerta':
+            madera = cint if cint.mean() < 150 else madera0
+            out[y0:y1, x0:x1] = madera; mid = (x0 + x1) // 2; out[y0:y1, mid - 1:mid + 1] = madera * .55
+            for xa, xb in ((x0, mid), (mid, x1)):
+                for ya, yb in ((y0, (y0 + y1) // 2), ((y0 + y1) // 2, y1)):
+                    m = max(3, (xb - xa) // 6); out[ya + m:yb - m, xa + m:xb - m] = madera * .82
+        elif e.get('persiana') or (np.linalg.norm(cint - pared) < 60 and cint.mean() > 120):
+            out[y0:y1, x0:x1] = cint
+            for yy in range(y0, y1, max(3, int(.045 * PX_M))): out[yy:yy + 1, x0:x1] = cint * .72
+        else:
+            marco = np.array([236, 234, 228], np.float32); out[y0:y1, x0:x1] = marco
+            m = max(3, int(.06 * PX_M)); mid = (x0 + x1) // 2
+            for xa, xb in ((x0 + m, mid - m // 2), (mid + m // 2, x1 - m)):
+                if xb <= xa or y1 - y0 <= 2 * m: continue
+                out[y0 + m:y1 - m, xa:xb] = vid * np.linspace(1.35, .85, y1 - y0 - 2 * m)[:, None, None]
+                n_p = 3 if e['clase'] == 'balconera' else 2
+                for k in range(1, n_p):
+                    yk = y0 + m + (y1 - y0 - 2 * m) * k // n_p; out[yk - 1:yk + 1, xa:xb] = marco
+            if e['clase'] == 'ventana': out[y1:y1 + int(.05 * PX_M), max(0, x0 - 6):x1 + 6] = pared * .82
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    return Image.fromarray(np.dstack([out, cv2.resize(alfa_f, (W, H), interpolation=cv2.INTER_LINEAR)]), 'RGBA'), nuevos

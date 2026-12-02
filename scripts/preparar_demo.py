@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar, esquina
 from zonas import zonas
 from elementos import detectar, construir, borrar_barandillas, tapar, zocalo_saliente, zocalo_3d
-from sintetica import nitidez, pintar, fachada_tipo, zocalo_de_foto, cal_de_foto
+from sintetica import nitidez, nitidez_bordes, pintar, fachada_tipo, zocalo_de_foto, cal_de_foto, simular
 import trimesh
 def recortar(ref, plantas, clave=None, rango=None):
     """Endereza la foto de la parcela ref (o solo la franja rango, en una foto de esquina) y prepara la
@@ -76,7 +76,20 @@ def recortar(ref, plantas, clave=None, rango=None):
     if zc:
         sal, contraste = zocalo_saliente(r['img'], z, zc['alto'])
         extra['zocalo_foto'] = {'alto': zc['alto'], 'sobresale': sal, 'contraste': round(contraste, 1)}
-    if borrosa:
+    nb = nitidez_bordes(r['img'], z); extra['nitidez_bordes'] = round(nb, 1)
+    # muy mala: pocos píxeles por metro o bordes muy corridos. En el editor se puede forzar «foto» o «simulada».
+    muy_mala = bool(pxm < 33 or nb < 100)
+    modo = EDIC.get(clave, {}).get('modo')
+    if modo == 'foto': muy_mala = False
+    elif modo == 'simulada': muy_mala = True
+    if muy_mala:
+        # foto muy mala: la fachada se dibuja entera con sus colores y las medidas sacadas de ella
+        nueva, supuestos = simular(limpia, z, el, r['pared'], r['aspecto'] * z['v'][-1][1])
+        el += supuestos                              # huecos y balcones probables en plantas sin ninguno
+        os.replace(os.path.join(OUT, 'fotos', clave + '.webp'), os.path.join(OUT, 'fotos', clave + '.foto.webp'))
+        nueva.save(os.path.join(OUT, 'fotos', clave + '.webp'), quality=88)
+        extra.update({'arreglada': True, 'simulada': True})
+    elif borrosa:
         nueva, alto_z = pintar(limpia, z, el, r['aspecto'] * z['v'][-1][1])
         os.replace(os.path.join(OUT, 'fotos', clave + '.webp'), os.path.join(OUT, 'fotos', clave + '.foto.webp'))
         nueva.save(os.path.join(OUT, 'fotos', clave + '.webp'), quality=85)

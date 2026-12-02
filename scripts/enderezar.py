@@ -103,7 +103,7 @@ def tramos_bool(on):
     return out
 
 
-def enderezar(ruta, ancho_salida=768, area_min=.4, rango=None):
+def _enderezar(ruta, ancho_salida=768, area_min=.4, rango=None):
     """rango=(x0, x1): usar solo las líneas de esa franja de la foto (fracciones del ancho), para enderezar
     por separado cada fachada de una foto de esquina."""
     im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
@@ -189,7 +189,7 @@ def enderezar(ruta, ancho_salida=768, area_min=.4, rango=None):
         if isinstance(r, dict): return r
         motivo = r
         if 'se sale' in r and area_min > .15:   # foto muy de lado: vale un recorte más pequeño, pero de frente
-            r2 = enderezar(ruta, ancho_salida, .15, rango)
+            r2 = _enderezar(ruta, ancho_salida, .15, rango)
             if r2['ok'] and not r2.get('parcial'):
                 r2['motivo'] = 'recorte pequeño; ' + r2['motivo']; return r2
     # plan B: enderezar solo las verticales (lo que más se nota) y dejar las horizontales como en la foto
@@ -283,3 +283,46 @@ def esquina(ruta):
     vi, vd = (v1, v2) if orden else (v2, v1)
     escala = Image.open(ruta).size[0] / w
     return {'x': float(xc * escala), 'x_rel': float(xc / w), 'izq': vi, 'der': vd, 'peso': [float(p1), float(p2)]}
+
+
+def suelo_en_foto(img):
+    """Fila de la foto enderezada donde la fachada toca el suelo (por debajo sale la acera).
+
+    Las verticales de la fachada (jambas, esquinas, bajantes, cantos de puertas) acaban en el suelo: la
+    fila candidata es donde acaba la mayoría de ellas. Se afina con la línea horizontal más marcada cerca
+    de ahí (el encuentro de la pared o el zócalo con la acera). Devuelve la fila o None si no sale suelo."""
+    a = np.asarray(img.convert('RGB')); h, w = a.shape[:2]
+    g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    s = segmentos(g)
+    if len(s) == 0: return None
+    ang = np.degrees(np.arctan2(s[:, 3] - s[:, 1], s[:, 2] - s[:, 0])) % 180
+    ver = s[(np.abs(ang - 90) < 8)]
+    if len(ver) < 4: return None
+    fondo = np.maximum(ver[:, 1], ver[:, 3]); lon = np.abs(ver[:, 3] - ver[:, 1])
+    sel = fondo > h * .45                         # solo las que bajan por la mitad de abajo
+    if sel.sum() < 3: return None
+    o = np.argsort(fondo[sel]); cw = np.cumsum(lon[sel][o])
+    cand = float(fondo[sel][o][np.searchsorted(cw, cw[-1] * .8)])   # donde acaba el 80 % (por longitud)
+    if cand > h * .97: return None                # las verticales llegan al borde: no sale acera
+    gy = np.abs(cv2.Sobel(g.astype(np.float32), cv2.CV_32F, 0, 1, ksize=3))
+    perfil = cv2.GaussianBlur((gy > 30).mean(1).reshape(-1, 1).astype(np.float32), (1, 3), 0).ravel()
+    # se afina con la línea horizontal más marcada cerca de ahí
+    lo, hi = int(max(h * .45, cand - .06 * h)), int(min(h - 1, cand + .05 * h))
+    fila = lo + int(np.argmax(perfil[lo:hi])) if hi > lo else int(cand)
+    if perfil[fila] < .15: fila = int(cand)
+    if fila < h * .72: fila = int(h * .72)        # nunca se quita más de un cuarto largo de la foto
+    return fila if fila < h * .97 else None
+
+
+def enderezar(ruta, ancho_salida=768, area_min=.4, rango=None, cortar_suelo=True):
+    """Endereza la foto (ver _enderezar) y la recorta por la línea del suelo: así la fachada empieza en el
+    suelo y la acera de debajo no queda pintada en la pared."""
+    r = _enderezar(ruta, ancho_salida, area_min, rango)
+    if cortar_suelo and r['ok'] and not r.get('parcial'):
+        y = suelo_en_foto(r['img'])
+        if y:
+            r['img'] = r['img'].crop((0, 0, r['img'].width, y + 1))
+            r['aspecto'] = r['img'].width / r['img'].height
+            r['pared'], r['zocalo'] = colores(r['img'])
+            r['suelo_cortado'] = int(y)
+    return r
