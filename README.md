@@ -26,6 +26,19 @@ Se abre con `demo/index.html` desde un servidor web (no funciona abriendo el arc
 
 `scripts/preparar_demo.py` genera `demo/escena.json`, `demo/orto.jpg` y `demo/fotos/` a partir de los datos descargados.
 
+### Editar casas a mano
+
+En el visor, **Editar casa** y luego tocar una casa abre un panel con:
+
+- su **referencia catastral** (botón para copiarla y enlace a la Sede del Catastro);
+- su **foto enderezada** con los balcones, ventanas, balconeras, puertas y rejas detectados, en recuadros de colores: se pueden mover, estirar por las esquinas, borrar, cambiar de tipo, añadir nuevos (botón de «Añadir» y arrastrar sobre la foto) o volver a lo detectado;
+- la **foto original del Catastro** de la parcela y las de las parcelas **cercanas** (a menos de 45 m), para ver mejor la casa o elegir otra foto para ella;
+- una **nota**.
+
+**Guardar** la deja en la base de datos de la página (colección `ediciones`, un documento por referencia), de donde se lee para rehacer la casa; si la página no tiene base de datos, se guarda en el navegador. **Copiar** y **Descargar** dan la edición en JSON para pasarla por otro lado.
+
+Para aplicarlas: se bajan las ediciones a `../datos/ediciones.json` (una lista con los documentos) y se vuelve a ejecutar `scripts/preparar_demo.py`: en las casas editadas, los balcones, huecos y rejas son los de la edición (la cornisa y las impostas siguen siendo las detectadas). La foto elegida de otra parcela y la nota quedan guardadas, pero todavía no se aplican solas.
+
 ## Datos
 
 - `datos/mdt02_moguer.tif`: recorte del MDT02 (ver `datos/LEEME.md`). El original completo está en la release `MDT02Moguer`.

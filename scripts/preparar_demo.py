@@ -57,7 +57,7 @@ def recortar(ref, plantas):
     if not r['ok']:   # sin enderezar la foto queda torcida: la casa lleva solo sus colores
         return {'asp': None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': False}
     z = zonas(r['img'], plantas)              # cielo transparente, cornisa y forjados
-    el = detectar(r['img'], z, plantas)       # balcones, huecos, rejas, cornisa
+    el = aplicar_edicion(ref, detectar(r['img'], z, plantas))   # balcones, huecos, rejas, cornisa
     # las barandillas van en 3D: se borran de la foto para que no se vean dobles
     limpia = borrar_barandillas(r['img'], el).convert('RGBA'); limpia.putalpha(z['rgba'].getchannel('A'))
     limpia.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
@@ -72,6 +72,28 @@ def recortar(ref, plantas):
         extra.update({'arreglada': True, 'zocalo_m': alto_z})
     return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'],
             'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_el': el, **extra}
+
+# --- correcciones hechas a mano en el visor (botón «Editar casa»), descargadas de su base de datos
+EDIC = {}
+_ed = os.path.join(DAT, 'ediciones.json')
+if os.path.exists(_ed):
+    for e in json.load(open(_ed)): EDIC[e['ref']] = e
+
+def aplicar_edicion(ref, el):
+    """Sustituye balcones, huecos y rejas detectados por los de la edición (la cornisa y las impostas se quedan)."""
+    ed = EDIC.get(ref)
+    if not ed or 'elementos' not in ed: return el
+    out = [e for e in el if e['tipo'] in ('cornisa', 'imposta')]
+    for e in ed['elementos']:
+        if e['tipo'] == 'balcon':
+            out.append({'tipo': 'balcon', 'u0': e['u0'], 'u1': e['u1'], 'y': e['y0'], 'alto': round(e['y1'] - e['y0'], 2),
+                        'vuelo': .5 if e.get('vuelo') is None else e['vuelo']})
+        elif e['tipo'] == 'hueco':
+            out.append({'tipo': 'hueco', 'clase': e.get('clase', 'ventana'), 'u0': e['u0'], 'u1': e['u1'], 'y0': e['y0'], 'y1': e['y1']})
+            if e.get('clase') == 'puerta': out.append({'tipo': 'puerta', 'u0': e['u0'], 'u1': e['u1'], 'y0': 0, 'y1': e['y1']})
+        elif e['tipo'] == 'reja':
+            out.append({'tipo': 'reja', 'u0': e['u0'], 'u1': e['u1'], 'y0': e['y0'], 'y1': e['y1']})
+    return out
 
 # --- casas
 casas = []
@@ -140,14 +162,28 @@ for ref, partes in por_ref.items():
     el = tam.pop('_el')
     c['fn'] = [list(map(lambda v: round(v, 4), normales[(tuple(a), tuple(b))])) for a, b in c['f']]
     tam['huecos'] = [{k: v for k, v in e.items() if k != 'tipo'} for e in el if e['tipo'] == 'hueco']
+    tam['elementos'] = [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in e.items() if not k.startswith('_')}
+                        for e in el if e['tipo'] in ('balcon', 'hueco', 'reja')]
+    tam['editada'] = ref in EDIC
     for e in el: cuenta[e['tipo']] = cuenta.get(e['tipo'], 0) + 1
     piezas += construir(el, c['f'], c['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])
     tam['n_elementos'] = len(el)
 
+# fotos originales del Catastro (sin enderezar), para verlas en el editor, también las de casas sin fachada a la calle
+os.makedirs(os.path.join(OUT, 'fotos', 'orig'), exist_ok=True)
+originales = {}
+for c in casas:
+    ref = c['ref']
+    if not ref or ref in originales: continue
+    src = os.path.join(DAT, 'fotos', ref + '.jpg')
+    if not os.path.exists(src): continue
+    im = Image.open(src).convert('RGB'); im.thumbnail((900, 900)); im.save(os.path.join(OUT, 'fotos', 'orig', ref + '.jpg'), quality=80)
+    originales[ref] = [im.width, im.height]
+
 json.dump({'origen_utm': [CX, CY], 'epsg': 25829, 'caja': [E0 - CX, -(N1 - CY), E1 - CX, -(N0 - CY)],
            'mdt': {'nx': nx, 'ny': ny, 'paso': 2, 'z': [round(v, 2) for v in Z.ravel().tolist()]},
            'calles': [{k: v for k, v in c.items() if k != 'ls'} for c in calles],
-           'casas': casas, 'fotos': fotos}, open(os.path.join(OUT, 'escena.json'), 'w'), separators=(',', ':'))
+           'casas': casas, 'fotos': fotos, 'originales': originales}, open(os.path.join(OUT, 'escena.json'), 'w'), separators=(',', ':'))
 # GLB con todos los elementos (los colores de vértice del glTF van en lineal)
 malla = trimesh.util.concatenate(piezas)
 col = malla.visual.vertex_colors.astype(float)

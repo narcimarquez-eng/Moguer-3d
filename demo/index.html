@@ -12,11 +12,56 @@
   #panel button{margin:4px 4px 0 0;padding:6px 10px;border:0;border-radius:6px;background:#e9b44c;color:#222;font-weight:600;cursor:pointer}
   #panel button.off{background:#cfd6df}
   #ayuda{margin-top:6px;opacity:.85;line-height:1.35}
+  #ed{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:#f6f3ec;color:#1d2230;box-shadow:-4px 0 18px rgba(0,0,0,.25);overflow:auto;font-size:14px;display:none;z-index:5}
+  #ed.abierto{display:block}
+  #ed header{position:sticky;top:0;background:#1d2230;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;z-index:2}
+  #ed header b{font-size:15px;flex:1;min-width:0;overflow-wrap:anywhere}
+  #ed section{padding:10px 12px;border-bottom:1px solid #ddd5c4}
+  #ed h3{font-size:13px;margin:0 0 6px;color:#5b5140}
+  #ed button,#ed select{min-height:36px;padding:6px 10px;border:1px solid #c9bea8;border-radius:6px;background:#fff;color:#1d2230;font:inherit;font-size:13px;cursor:pointer;margin:2px 2px 2px 0}
+  #ed button.prim{background:#e9b44c;border-color:#d39b2c;font-weight:600}
+  #ed button.act{background:#1d2230;color:#fff}
+  #ed .x{background:none;border:0;color:#fff;font-size:22px;min-height:0;padding:0 4px}
+  #ed .dato{color:#5b5140;font-size:13px;line-height:1.45}
+  #ed .lienzo{position:relative;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;touch-action:none;user-select:none}
+  #ed .lienzo img{display:block;width:100%}
+  #ed .lienzo svg{position:absolute;inset:0;width:100%;height:100%}
+  #ed .miniaturas{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  #ed .miniaturas figure{margin:0;flex:none;width:110px;cursor:pointer;border:2px solid transparent;border-radius:6px;overflow:hidden;background:#fff}
+  #ed .miniaturas figure.sel{border-color:#d39b2c}
+  #ed .miniaturas img{width:110px;height:82px;object-fit:cover;display:block}
+  #ed .miniaturas figcaption{font-size:11px;padding:2px 4px;color:#5b5140}
+  #ed .grande img{width:100%;display:block;border-radius:6px}
+  #ed textarea{width:100%;box-sizing:border-box;min-height:56px;font:inherit;font-size:14px;padding:6px;border:1px solid #c9bea8;border-radius:6px}
+  #ed .estado{font-size:13px;color:#5b5140;margin-top:4px;min-height:1.2em}
+  #ed .leyenda span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:middle}
   #carga{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;background:#4a6a8a}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<aside id="ed" aria-label="Editar casa">
+  <header><b id="edTitulo">Casa</b><button class="x" id="edCerrar" aria-label="Cerrar">×</button></header>
+  <section><div class="dato" id="edDatos"></div>
+    <button id="edCopiaRef">Copiar referencia</button> <a id="edCatastro" target="_blank" rel="noopener">Ver en el Catastro</a></section>
+  <section id="edFachada"><h3>Fachada: balcones y huecos</h3>
+    <div class="leyenda dato"><span style="background:#2f7de1"></span>balcón<span style="background:#d23ab4"></span>ventana<span style="background:#18b5d6"></span>balconera<span style="background:#ee8a12"></span>puerta<span style="background:#3aa655"></span>reja</div>
+    <div>Añadir: <button data-n="balcon">Balcón</button><button data-n="ventana">Ventana</button><button data-n="balconera">Balconera</button><button data-n="puerta">Puerta</button><button data-n="reja">Reja</button></div>
+    <div class="lienzo" id="edLienzo"><img id="edImg" alt="Foto enderezada de la fachada"><svg id="edSvg"></svg></div>
+    <div class="dato" id="edSelInfo">Toca un recuadro para moverlo; arrastra sus esquinas para cambiar el tamaño. Con un botón de «Añadir» elegido, arrastra sobre la foto para dibujar uno nuevo.</div>
+    <div><button id="edBorrar">Borrar el seleccionado</button><select id="edTipo" aria-label="Tipo del seleccionado"><option value="balcon">balcón</option><option value="ventana">ventana</option><option value="balconera">balconera</option><option value="puerta">puerta</option><option value="reja">reja</option></select><button id="edDeshacer">Volver a lo detectado</button></div>
+  </section>
+  <section id="edSinFachada" class="dato">Esta casa no tiene fachada con foto en esta prueba (solo las de la calle Andalucía). Puedes elegir una foto de las cercanas para ella y guardar una nota.</section>
+  <section><h3>Fotos del Catastro: la suya y las cercanas</h3>
+    <div class="miniaturas" id="edMinis"></div>
+    <div class="grande" id="edGrande"></div>
+    <div><button id="edUsar">Usar esta foto para la casa</button></div>
+    <div class="dato" id="edFotoElegida"></div></section>
+  <section><h3>Nota</h3><textarea id="edNota" placeholder="Por ejemplo: el balcón de la derecha es corrido; falta una ventana arriba"></textarea></section>
+  <section><button class="prim" id="edGuardar">Guardar</button><button id="edCopiar">Copiar esta casa</button><button id="edDescargar">Descargar</button>
+    <div class="estado" id="edEstado"></div>
+    <div class="dato" id="edTotal"></div><button id="edCopiarTodas">Copiar todas las casas editadas</button></section>
+</aside>
 <div id="carga">Cargando Moguer…</div>
 <div id="panel">
   <h1>Moguer 3D · calle Andalucía</h1>
@@ -24,6 +69,7 @@
     <button id="bVista">A pie</button>
     <button id="bFotos">Fotos: sí</button>
     <button id="bElem">Balcones: sí</button>
+    <button id="bEditar" title="Toca una casa para ver su foto y su referencia y corregir sus balcones">Editar casa</button>
     <button id="bBorrosas" title="Las fachadas con foto borrosa llevan la cal y el zócalo rehechos en Python">Borrosas: Python</button>
   </div>
   <div id="ayuda"></div>
@@ -104,7 +150,7 @@ const uvOrto = (x, zz) => [(x - cx0) / (cx1 - cx0), 1 - (zz - cz0) / (cz1 - cz0)
 
 // ---------- casas
 // Muros encalados con un zócalo; azoteas y tejados con la ortofoto; la fachada a la calle con la foto del Catastro.
-const muros = [], techos = [], fotosGeo = new Map();
+const muros = [], techos = [], fotosGeo = new Map(), tocables = [];
 const blancos = [0xf4f1ea, 0xf7f4ee, 0xefe9dc, 0xf2eee4];
 function quad(arr, a, b, y0, y1, color) {
   // dos triángulos de a a b, de y0 a y1, con color por vértice
@@ -112,9 +158,11 @@ function quad(arr, a, b, y0, y1, color) {
   for (const i of [0, 1, 2, 0, 2, 3]) { arr.pos.push(...P[i]); arr.col.push(...color); }
 }
 const M = { pos: [], col: [] };
+const rangosM = [], rangosT = []; let triT = 0;      // [primer triángulo, último, casa]: para saber qué casa se toca
 const zocaloGris = new THREE.Color(0xb7a58a);
 const rgb = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
-for (const c of esc.casas) {
+for (const [ci, c] of esc.casas.entries()) {
+  const iniM = M.pos.length / 9;
   const r = c.r, y0 = c.b - 1.0;
   // si la casa tiene foto, todos sus muros llevan el color de pared y de zócalo sacado de ella
   const info = c.ref && esc.fotos[c.ref];
@@ -138,6 +186,7 @@ for (const c of esc.casas) {
   for (let k = 0; k < sp.count; k++) { const x = sp.getX(k), zz = -sp.getY(k); pos.push(x, y1, zz); uvs.push(...uvOrto(x, zz)); }
   const ix = sg.index.array;
   techos.push({ pos, uvs, ix });
+  rangosT.push([triT, triT + ix.length / 3, ci]); triT += ix.length / 3;
   // fachada con foto: las aristas seguidas. La foto enderezada tiene sus proporciones reales: si a la
   // altura de la casa le corresponde un ancho parecido al de la fachada, se ajusta; si la fachada es
   // mucho más larga, la foto se repite en vez de estirarse.
@@ -187,6 +236,7 @@ for (const c of esc.casas) {
     g.pared = blanco;
     fotosGeo.set(c.foto, g);
   }
+  rangosM.push([iniM, M.pos.length / 9, ci]);
 }
 {
   const g = new THREE.BufferGeometry();
@@ -195,7 +245,8 @@ for (const c of esc.casas) {
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   m.castShadow = m.receiveShadow = true;
-  scene.add(m);
+  m.userData.rangos = rangosM;
+  scene.add(m); tocables.push(m);
 }
 {
   const pos = [], uv = [], ix = [];
@@ -206,7 +257,8 @@ for (const c of esc.casas) {
   g.setIndex(ix); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: orto, side: THREE.DoubleSide }));
   m.castShadow = m.receiveShadow = true;
-  scene.add(m);
+  m.userData.rangos = rangosT;
+  scene.add(m); tocables.push(m);
 }
 const fotoMallas = [];
 await Promise.all([...fotosGeo].map(async ([ref, d]) => {
@@ -227,7 +279,8 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
     m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
     if (t0) t0.wrapS = THREE.RepeatWrapping;
   }
-  scene.add(m); fotoMallas.push(m);
+  m.userData.ci = esc.casas.findIndex(c => c.foto === ref);
+  scene.add(m); fotoMallas.push(m); tocables.push(m);
 }));
 
 // ---------- balcones, rejas, cornisas e impostas (generados en Python: scripts/elementos.py)
@@ -261,8 +314,16 @@ addEventListener('keydown', e => teclas.add(e.key.toLowerCase()));
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase()));
 const punteros = new Map(); let pellizco = 0;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); punteros.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); });
-canvas.addEventListener('pointerup', e => { punteros.delete(e.pointerId); pellizco = 0; });
+let toque = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); punteros.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button });
+  toque = punteros.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+});
+canvas.addEventListener('pointerup', e => {
+  punteros.delete(e.pointerId); pellizco = 0;
+  if (toque && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 7 && performance.now() - toque.t < 450) tocar(e.clientX, e.clientY);
+  toque = null;
+});
 canvas.addEventListener('pointercancel', e => { punteros.delete(e.pointerId); pellizco = 0; });
 canvas.addEventListener('pointermove', e => {
   const q = punteros.get(e.pointerId); if (!q) return;
@@ -314,6 +375,242 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('cam')) { const [x, zz, yw, pt] = qs.get('cam').split(',').map(Number); ponModo('pie'); pie.p.set(x, 0, zz); pie.yaw = yw; pie.pitch = pt; }
 if (qs.get('orig')) { arregladas = false; ponMateriales(); }
 if (qs.get('orb')) { const [x, zz, d, yw, pt] = qs.get('orb').split(',').map(Number); orb.t.set(x, cota(x, zz), zz); orb.dist = d; orb.yaw = yw; orb.pitch = pt; }
+
+// ---------- editor de casas: tocar una casa, ver su referencia y sus fotos, corregir balcones y huecos, guardar
+// Las ediciones se guardan en la base de datos de la página (Claude las lee para rehacer la casa en Python);
+// sin base de datos, en este navegador. También se pueden copiar o descargar como JSON.
+const COLOR = { balcon: '#2f7de1', ventana: '#d23ab4', balconera: '#18b5d6', puerta: '#ee8a12', reja: '#3aa655' };
+let editar = false, sel = null, ed = null, añadir = null, marca = null;
+const ediciones = {};                       // ref -> edición guardada
+let db = null;
+const estado = t => { $('#edEstado').textContent = t; };
+const centro = c => { let x = 0, zz = 0; for (const [a, b] of c.r) { x += a; zz += b; } return [x / c.r.length, zz / c.r.length]; };
+const centroRef = {};
+for (const c of esc.casas) if (c.ref) { const [x, zz] = centro(c); (centroRef[c.ref] ||= []).push([x, zz]); }
+for (const k in centroRef) { const L = centroRef[k]; centroRef[k] = [L.reduce((s, p) => s + p[0], 0) / L.length, L.reduce((s, p) => s + p[1], 0) / L.length]; }
+
+$('#bEditar').onclick = () => {
+  editar = !editar; $('#bEditar').classList.toggle('off', !editar); $('#bEditar').textContent = editar ? 'Editar casa: toca una' : 'Editar casa';
+  if (!editar) cerrar();
+};
+$('#bEditar').classList.add('off');
+$('#edCerrar').onclick = () => cerrar();
+function cerrar() { $('#ed').classList.remove('abierto'); if (marca) { scene.remove(marca); marca = null; } sel = null; }
+
+const ray = new THREE.Raycaster();
+function tocar(px, py) {
+  if (!editar) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((px - r.left) / r.width * 2 - 1, -(py - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObjects(tocables, false)[0];
+  if (!hit) return;
+  let ci = hit.object.userData.ci;
+  if (ci === undefined) { const R = hit.object.userData.rangos, f = hit.faceIndex; const q = R.find(([a, b]) => f >= a && f < b); ci = q && q[2]; }
+  if (ci === undefined || ci < 0) return;
+  abrir(ci);
+}
+
+function abrir(ci) {
+  const c = esc.casas[ci]; sel = { ci, c, ref: c.ref };
+  // resaltar la casa: su contorno en el suelo y en lo alto
+  if (marca) scene.remove(marca);
+  marca = new THREE.Group();
+  for (const y of [c.b + .15, c.b + c.h + .1]) {
+    const g = new THREE.BufferGeometry().setFromPoints(c.r.map(([x, zz]) => new THREE.Vector3(x, y, zz)));
+    marca.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xffc400, depthTest: false })));
+  }
+  marca.renderOrder = 10; scene.add(marca);
+  const ref = c.ref || '';
+  const partes = esc.casas.filter(k => k.ref && k.ref === ref).length;
+  $('#edTitulo').textContent = ref ? `Parcela ${ref}` : 'Casa sin referencia';
+  $('#edDatos').textContent = `${c.pl || '?'} planta${c.pl === 1 ? '' : 's'} en esta parte · ${partes} parte${partes === 1 ? '' : 's'} de edificio en la parcela · suelo a ${c.b.toFixed(1)} m`;
+  $('#edCatastro').href = ref.length >= 14 ? `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${ref.slice(0, 7)}&rc2=${ref.slice(7, 14)}` : 'https://www.sedecatastro.gob.es/';
+  const info = esc.fotos[ref];
+  const guardada = ediciones[ref];
+  ed = { ref, nota: guardada ? guardada.nota || '' : '', foto: guardada ? guardada.foto || null : null, elementos: null };
+  const conFachada = !!(info && info.ok && info.elementos);
+  $('#edFachada').style.display = conFachada ? '' : 'none';
+  $('#edSinFachada').style.display = conFachada ? 'none' : '';
+  if (conFachada) {
+    ed.V = info.v;
+    ed.elementos = guardada && guardada.elementos ? guardada.elementos.map(e => ({ ...e })) : detectados(info);
+    $('#edImg').onload = () => dibujar();
+    $('#edImg').src = `fotos/${ref}.webp`;
+  }
+  $('#edNota').value = ed.nota;
+  miniaturas();
+  estado(guardada ? `Guardada el ${new Date(guardada.actualizado).toLocaleString('es-ES')}.` : '');
+  $('#ed').classList.add('abierto');
+}
+function detectados(info) {
+  return info.elementos.map(e => e.tipo === 'balcon' ? { tipo: 'balcon', u0: e.u0, u1: e.u1, y0: e.y, y1: e.y + (e.alto || 1), vuelo: e.vuelo }
+    : e.tipo === 'reja' ? { tipo: 'reja', u0: e.u0, u1: e.u1, y0: e.y0, y1: e.y1 }
+    : { tipo: 'hueco', clase: e.clase, u0: e.u0, u1: e.u1, y0: e.y0, y1: e.y1 });
+}
+$('#edDeshacer').onclick = () => { const info = esc.fotos[ed.ref]; ed.elementos = detectados(info); ed.i = null; dibujar(); estado('Vuelve a lo detectado (sin guardar).'); };
+
+// --- dibujo de los recuadros sobre la foto (x: u·1000; y según los puntos de control v<->metros de la foto)
+const vsDe = () => ed.V.map(p => p[0]), msDe = () => ed.V.map(p => p[1]);
+const yDeM = m => (1 - interp(m, msDe(), vsDe())) * altoSvg();
+const mDeY = y => interp(1 - y / altoSvg(), vsDe(), msDe());
+const altoSvg = () => { const im = $('#edImg'); return 1000 * (im.naturalHeight || 1) / (im.naturalWidth || 1); };
+const tipoDe = e => e.tipo === 'hueco' ? e.clase : e.tipo;
+const NS = 'http://www.w3.org/2000/svg';
+function dibujar() {
+  const svg = $('#edSvg'), H = altoSvg();
+  svg.setAttribute('viewBox', `0 0 1000 ${H}`);
+  svg.replaceChildren();
+  ed.elementos.forEach((e, i) => {
+    const x0 = e.u0 * 1000, x1 = e.u1 * 1000, ya = yDeM(e.y1), yb = yDeM(e.y0), col = COLOR[tipoDe(e)];
+    const r = document.createElementNS(NS, 'rect');
+    Object.entries({ x: x0, y: ya, width: Math.max(4, x1 - x0), height: Math.max(4, yb - ya), fill: col, 'fill-opacity': i === ed.i ? .28 : .1, stroke: col, 'stroke-width': i === ed.i ? 7 : 4 })
+      .forEach(([k, v]) => r.setAttribute(k, v));
+    r.dataset.i = i; r.dataset.p = 'mover'; svg.appendChild(r);
+    if (i === ed.i) for (const [p, cx, cy] of [['nw', x0, ya], ['ne', x1, ya], ['sw', x0, yb], ['se', x1, yb]]) {
+      const h = document.createElementNS(NS, 'circle');
+      Object.entries({ cx, cy, r: 16, fill: '#fff', stroke: col, 'stroke-width': 5 }).forEach(([k, v]) => h.setAttribute(k, v));
+      h.dataset.i = i; h.dataset.p = p; svg.appendChild(h);
+    }
+  });
+  const e = ed.elementos[ed.i];
+  $('#edTipo').value = e ? tipoDe(e) : 'balcon'; $('#edTipo').disabled = !e; $('#edBorrar').disabled = !e;
+  $('#edSelInfo').textContent = e ? `${tipoDe(e)}: de ${e.y0.toFixed(2)} a ${e.y1.toFixed(2)} m de altura, ${(e.u0 * 100).toFixed(0)}–${(e.u1 * 100).toFixed(0)} % del ancho de la foto`
+    : 'Toca un recuadro para moverlo; arrastra sus esquinas para cambiar el tamaño. Con un botón de «Añadir» elegido, arrastra sobre la foto para dibujar uno nuevo.';
+}
+let arr = null;
+const pSvg = ev => { const r = $('#edSvg').getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * 1000, (ev.clientY - r.top) / r.height * altoSvg()]; };
+$('#edSvg').addEventListener('pointerdown', ev => {
+  ev.preventDefault(); $('#edSvg').setPointerCapture(ev.pointerId);
+  const [x, y] = pSvg(ev);
+  if (añadir) {
+    const t = añadir, e = t === 'balcon' ? { tipo: 'balcon', vuelo: .5 } : t === 'reja' ? { tipo: 'reja' } : { tipo: 'hueco', clase: t };
+    Object.assign(e, { u0: x / 1000, u1: x / 1000, y0: mDeY(y), y1: mDeY(y) });
+    ed.elementos.push(e); ed.i = ed.elementos.length - 1;
+    arr = { p: 'nuevo', x, y }; añadir = null; botonesAñadir(); dibujar(); return;
+  }
+  const d = ev.target.dataset;
+  if (d && d.i !== undefined) { ed.i = +d.i; const e = ed.elementos[ed.i]; arr = { p: d.p, x, y, e0: { ...e } }; }
+  else { ed.i = null; arr = null; }
+  dibujar();
+});
+$('#edSvg').addEventListener('pointermove', ev => {
+  if (!arr || ed.i == null) return;
+  const [x, y] = pSvg(ev), e = ed.elementos[ed.i];
+  const u = Math.min(1, Math.max(0, x / 1000)), m = mDeY(Math.min(altoSvg(), Math.max(0, y)));
+  if (arr.p === 'nuevo') {
+    const ua = arr.x / 1000, ma = mDeY(arr.y);
+    Object.assign(e, { u0: Math.min(ua, u), u1: Math.max(ua, u), y0: Math.min(ma, m), y1: Math.max(ma, m) });
+  } else if (arr.p === 'mover') {
+    const du = (x - arr.x) / 1000, dm = mDeY(y) - mDeY(arr.y), w = arr.e0.u1 - arr.e0.u0;
+    e.u0 = Math.min(1 - w, Math.max(0, arr.e0.u0 + du)); e.u1 = e.u0 + w;
+    e.y0 = Math.max(0, arr.e0.y0 + dm); e.y1 = e.y0 + (arr.e0.y1 - arr.e0.y0);
+  } else {
+    if (arr.p.includes('w')) e.u0 = Math.min(u, e.u1 - .01); if (arr.p.includes('e')) e.u1 = Math.max(u, e.u0 + .01);
+    if (arr.p.includes('n')) e.y1 = Math.max(m, e.y0 + .1); if (arr.p.includes('s')) e.y0 = Math.min(m, e.y1 - .1);
+  }
+  dibujar();
+});
+const soltar = () => {
+  if (arr && arr.p === 'nuevo' && ed.i != null) {
+    const e = ed.elementos[ed.i];
+    if (e.u1 - e.u0 < .01 || e.y1 - e.y0 < .15) {            // un toque sin arrastrar: tamaño típico
+      const w = e.tipo === 'balcon' ? .16 : .08, c = e.u0, h = e.tipo === 'balcon' ? 1 : (e.clase === 'puerta' ? 2.2 : e.clase === 'balconera' ? 2.2 : 1.4);
+      Object.assign(e, { u0: Math.max(0, c - w / 2), u1: Math.min(1, c + w / 2), y1: e.y0 + h });
+      if (e.clase === 'puerta') { e.y0 = 0; e.y1 = h; }
+    }
+    dibujar();
+  }
+  arr = null;
+};
+$('#edSvg').addEventListener('pointerup', soltar); $('#edSvg').addEventListener('pointercancel', soltar);
+document.querySelectorAll('#edFachada [data-n]').forEach(b => b.onclick = () => { añadir = añadir === b.dataset.n ? null : b.dataset.n; botonesAñadir(); });
+function botonesAñadir() { document.querySelectorAll('#edFachada [data-n]').forEach(b => b.classList.toggle('act', b.dataset.n === añadir)); }
+$('#edBorrar').onclick = () => { if (ed.i == null) return; ed.elementos.splice(ed.i, 1); ed.i = null; dibujar(); };
+$('#edTipo').onchange = () => {
+  const e = ed.elementos[ed.i]; if (!e) return; const t = $('#edTipo').value;
+  for (const k of ['clase', 'vuelo']) delete e[k];
+  if (t === 'balcon') { e.tipo = 'balcon'; e.vuelo = .5; } else if (t === 'reja') e.tipo = 'reja'; else { e.tipo = 'hueco'; e.clase = t; }
+  dibujar();
+};
+
+// --- fotos: la de la casa y las de las parcelas cercanas (las originales del Catastro, sin enderezar)
+function miniaturas() {
+  const caja = $('#edMinis'); caja.replaceChildren();
+  const yo = sel.c.ref ? centroRef[sel.c.ref] : centro(sel.c);
+  const lista = Object.keys(esc.originales).filter(k => centroRef[k])
+    .map(k => [k, Math.hypot(centroRef[k][0] - yo[0], centroRef[k][1] - yo[1])])
+    .filter(([k, d]) => k === sel.ref || d < 45).sort((a, b) => (a[0] === sel.ref ? -1 : 0) - (b[0] === sel.ref ? -1 : 0) || a[1] - b[1]);
+  if (!lista.length) { caja.textContent = 'No hay fotos descargadas cerca de esta casa.'; }
+  for (const [k, d] of lista) {
+    const f = document.createElement('figure'), im = document.createElement('img'), cap = document.createElement('figcaption');
+    im.src = `fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de ${k}`; im.loading = 'lazy';
+    cap.textContent = k === sel.ref ? 'la suya' : `${k.slice(0, 7)} · ${d.toFixed(0)} m`;
+    f.append(im, cap); f.dataset.ref = k; f.onclick = () => verGrande(k, d); caja.appendChild(f);
+  }
+  const prim = ed.foto || (lista[0] && lista[0][0]);
+  if (prim) verGrande(prim, (lista.find(l => l[0] === prim) || [0, 0])[1]); else $('#edGrande').replaceChildren();
+  fotoElegida();
+}
+let vista = null;
+function verGrande(k, d) {
+  vista = k;
+  document.querySelectorAll('#edMinis figure').forEach(f => f.classList.toggle('sel', f.dataset.ref === k));
+  const im = document.createElement('img'); im.src = `fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de la parcela ${k}`;
+  const p = document.createElement('div'); p.className = 'dato'; p.textContent = k === sel.ref ? `Foto original de esta parcela (${k})` : `Parcela ${k}, a ${d.toFixed(0)} m`;
+  $('#edGrande').replaceChildren(im, p);
+  $('#edUsar').disabled = false;
+}
+$('#edUsar').onclick = () => { if (!vista) return; ed.foto = vista === sel.ref ? null : vista; fotoElegida(); };
+function fotoElegida() { $('#edFotoElegida').textContent = ed.foto ? `Foto elegida para esta casa: la de la parcela ${ed.foto}` : 'Foto: la suya.'; }
+
+// --- guardar, copiar, descargar
+function paquete() {
+  return { ref: ed.ref, nota: $('#edNota').value.trim(), foto: ed.foto || null,
+    elementos: ed.elementos ? ed.elementos.map(e => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v]))) : null,
+    actualizado: new Date().toISOString() };
+}
+$('#edGuardar').onclick = async () => {
+  if (!ed || !ed.ref) { estado('Esta casa no tiene referencia catastral: no se puede guardar.'); return; }
+  const p = paquete(); estado('Guardando…');
+  try {
+    if (db) await db.doc(`ediciones/${ed.ref}`).set(p);
+    else localStorage.setItem('moguer3d:' + ed.ref, JSON.stringify(p));
+    ediciones[ed.ref] = p; total();
+    estado(db ? 'Guardada. Claude puede leerla desde aquí.' : 'Guardada en este navegador (sin base de datos: usa «Copiar» para pasársela a Claude).');
+  } catch (e) { estado('No se ha podido guardar: ' + (e && (e.message || e.code) || e) + '. Usa «Copiar» o «Descargar».'); }
+};
+async function copiar(texto, que) {
+  try { await navigator.clipboard.writeText(texto); estado(`${que} copiada: pégala en el chat con Claude.`); }
+  catch { estado('No se ha podido copiar al portapapeles.'); }
+}
+$('#edCopiar').onclick = () => copiar(JSON.stringify(paquete(), null, 1), 'Casa');
+$('#edCopiarTodas').onclick = () => copiar(JSON.stringify(Object.values(ediciones), null, 1), 'Lista de casas');
+$('#edCopiaRef').onclick = () => copiar(sel && sel.ref || '', 'Referencia');
+$('#edDescargar').onclick = async () => {
+  const p = paquete(), nombre = `moguer3d-${p.ref || 'casa'}.json`, texto = JSON.stringify(p, null, 1);
+  try {
+    const dl = await claude.use('downloads');
+    if (!dl) throw new Error('sin descargas');
+    await dl.save({ filename: nombre, data: texto }); estado('Descargada.');
+  } catch { copiar(texto, 'Casa (no se puede descargar aquí)'); }
+};
+function total() { const n = Object.keys(ediciones).length; $('#edTotal').textContent = n ? `${n} casa${n === 1 ? '' : 's'} editada${n === 1 ? '' : 's'}.` : 'Ninguna casa editada todavía.'; }
+total();
+// cargar lo guardado: base de datos de la página si la hay; si no, este navegador
+(async () => {
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('moguer3d:')) { const p = JSON.parse(localStorage.getItem(k)); ediciones[p.ref] = p; } } } catch { }
+  try {
+    if (window.claude && claude.use) {
+      db = await Promise.race([claude.use('db'), new Promise(r => setTimeout(() => r(null), 10000))]);
+      if (db) {
+        const snap = await db.collection('ediciones').get();
+        for (const d of snap.docs) { const p = d.data(); if (p && p.ref) ediciones[p.ref] = p; }
+      }
+    }
+  } catch (e) { console.warn('sin base de datos', e); db = null; }
+  total();
+})();
+if (qs.get('editar')) { $('#bEditar').click(); abrir(+qs.get('editar')); }
 
 // ---------- bucle
 let ult = performance.now();
