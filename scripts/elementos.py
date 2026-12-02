@@ -336,3 +336,45 @@ def borrar_barandillas(img, elems):
     if not mask.any(): return img
     mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))
     return Image.fromarray(cv2.inpaint(a, mask, 4, cv2.INPAINT_TELEA))
+
+
+def tapar(img, rects, z):
+    """Quita de la foto lo marcado con la herramienta «Tapar» del editor (personas, coches, toldos…).
+
+    rects: [{'u0','u1','y0','y1'}] con u de 0 a 1 a lo ancho y alturas en metros. Cada recuadro se rellena
+    con el trozo de fachada de al lado (a la izquierda o a la derecha, el que tenga más foto libre), a la
+    misma altura: en una calle las plantas bajas se repiten, así que queda mucho mejor que difuminar.
+    Los bordes se funden con un relleno suave de pocos píxeles."""
+    from PIL import Image
+    if not rects: return img
+    rgba = img.mode == 'RGBA'
+    a = np.asarray(img.convert('RGBA' if rgba else 'RGB')).copy(); h, w = a.shape[:2]
+    V = np.array(z['v']); o = np.argsort(V[:, 1])
+    fila = lambda m: int(round((1 - np.interp(m, V[o, 1], V[o, 0])) * (h - 1)))
+    tapado = np.zeros((h, w), bool)
+    cajas = []
+    for r in rects:
+        x0, x1 = int(max(0, r['u0']) * w), int(min(1, r['u1']) * w)
+        y0, y1 = fila(r['y1']), fila(r['y0']) + 1
+        y0, y1 = max(0, y0), min(h, y1)
+        if x1 - x0 < 2 or y1 - y0 < 2: continue
+        cajas.append((x0, x1, y0, y1)); tapado[y0:y1, x0:x1] = True
+    for x0, x1, y0, y1 in cajas:
+        ancho = x1 - x0
+        opciones = []
+        for dx in (-ancho, ancho, -2 * ancho, 2 * ancho):
+            sx0, sx1 = x0 + dx, x1 + dx
+            if sx0 < 0 or sx1 > w: continue
+            libre = 1 - tapado[y0:y1, sx0:sx1].mean()
+            opciones.append((libre - abs(dx) / (4 * w), dx))
+        if not opciones: continue
+        dx = max(opciones)[1]
+        a[y0:y1, x0:x1, :3] = a[y0:y1, x0 + dx:x1 + dx, :3]
+    # fundir los bordes
+    borde = np.zeros((h, w), np.uint8)
+    for x0, x1, y0, y1 in cajas:
+        borde[max(0, y0 - 3):y1 + 3, max(0, x0 - 3):x1 + 3] = 255
+        borde[y0 + 3:y1 - 3, x0 + 3:x1 - 3] = 0
+    rgb = cv2.inpaint(np.ascontiguousarray(a[..., :3]), borde, 3, cv2.INPAINT_TELEA)
+    a[..., :3] = rgb
+    return Image.fromarray(a, 'RGBA' if rgba else 'RGB')

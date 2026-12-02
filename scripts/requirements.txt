@@ -1,0 +1,7 @@
+numpy
+pillow
+rasterio
+pyproj
+shapely
+trimesh
+opencv-python-headless==4.10.0.84

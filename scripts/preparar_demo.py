@@ -47,7 +47,7 @@ L = next(c['ls'] for c in calles if c['id'] == CALLE)
 sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
 from zonas import zonas
-from elementos import detectar, construir, borrar_barandillas
+from elementos import detectar, construir, borrar_barandillas, tapar
 from sintetica import nitidez, pintar, fachada_tipo
 import trimesh
 def recortar(ref, plantas):
@@ -60,6 +60,9 @@ def recortar(ref, plantas):
     el = aplicar_edicion(ref, detectar(r['img'], z, plantas))   # balcones, huecos, rejas, cornisa
     # las barandillas van en 3D: se borran de la foto para que no se vean dobles
     limpia = borrar_barandillas(r['img'], el).convert('RGBA'); limpia.putalpha(z['rgba'].getchannel('A'))
+    # lo marcado con «Tapar» en el editor (personas, coches…) se rellena con la fachada de al lado
+    taps = [e for e in EDIC.get(ref, {}).get('elementos') or [] if e['tipo'] == 'tapar']
+    if taps: limpia = tapar(limpia, taps, z)
     limpia.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
     # foto borrosa: la cal y el zócalo se rehacen nítidos en Python (scripts/sintetica.py); la foto original
     # se queda aparte para poder compararlas en el visor
@@ -85,6 +88,7 @@ def aplicar_edicion(ref, el):
     if not ed or 'elementos' not in ed: return el
     out = [e for e in el if e['tipo'] in ('cornisa', 'imposta')]
     for e in ed['elementos']:
+        if e['tipo'] == 'tapar': continue        # se aplica a la foto, no es un elemento 3D
         if e['tipo'] == 'balcon':
             out.append({'tipo': 'balcon', 'u0': e['u0'], 'u1': e['u1'], 'y': e['y0'], 'alto': round(e['y1'] - e['y0'], 2),
                         'vuelo': .5 if e.get('vuelo') is None else e['vuelo']})
@@ -177,6 +181,7 @@ for ref, partes in por_ref.items():
     tam['huecos'] = [{k: v for k, v in e.items() if k != 'tipo'} for e in el if e['tipo'] == 'hueco']
     tam['elementos'] = [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in e.items() if not k.startswith('_')}
                         for e in el if e['tipo'] in ('balcon', 'hueco', 'reja')]
+    tam['elementos'] += [e for e in (EDIC.get(ref, {}).get('elementos') or []) if e['tipo'] == 'tapar']
     tam['editada'] = ref in EDIC
     for e in el: cuenta[e['tipo']] = cuenta.get(e['tipo'], 0) + 1
     piezas += construir(el, todos, c0['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])

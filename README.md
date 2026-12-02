@@ -25,7 +25,7 @@ Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
 
 Se abre con `demo/index.html` desde un servidor web (no funciona abriendo el archivo directamente, porque carga `escena.json` y las fotos). Botones: **A pie** (WASD o flechas y arrastrar para mirar) o **Desde el aire**, y **Fotos** para comparar con los muros en blanco. Capturas en `demo/capturas/`.
 
-`scripts/preparar_demo.py` genera `demo/escena.json`, `demo/orto.jpg` y `demo/fotos/` a partir de los datos descargados.
+Las dependencias de los scripts están en `scripts/requirements.txt`. `scripts/preparar_demo.py` genera `demo/escena.json`, `demo/orto.jpg` y `demo/fotos/` a partir de los datos descargados.
 
 ### Editar casas a mano
 
@@ -33,6 +33,7 @@ En el visor, **Editar casa** y luego tocar una casa abre un panel con:
 
 - su **referencia catastral** (botón para copiarla y enlace a la Sede del Catastro);
 - su **foto enderezada** con los balcones, ventanas, balconeras, puertas y rejas detectados, en recuadros de colores: se pueden mover, estirar por las esquinas, borrar, cambiar de tipo, añadir nuevos (botón de «Añadir» y arrastrar sobre la foto) o volver a lo detectado;
+- **Tapar**: un recuadro sobre lo que estorba en la foto (una persona, un coche, un toldo); al rehacer la escena se borra y se rellena con el trozo de fachada de al lado, a la misma altura (`elementos.tapar`);
 - la **foto original del Catastro** de la parcela y las de las parcelas **cercanas** (a menos de 45 m), para ver mejor la casa o elegir otra foto para ella;
 - una **nota**.
 

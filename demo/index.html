@@ -45,11 +45,11 @@
   <section><div class="dato" id="edDatos"></div>
     <button id="edCopiaRef">Copiar referencia</button> <a id="edCatastro" target="_blank" rel="noopener">Ver en el Catastro</a></section>
   <section id="edFachada"><h3>Fachada: balcones y huecos</h3>
-    <div class="leyenda dato"><span style="background:#2f7de1"></span>balcón<span style="background:#d23ab4"></span>ventana<span style="background:#18b5d6"></span>balconera<span style="background:#ee8a12"></span>puerta<span style="background:#3aa655"></span>reja</div>
-    <div>Añadir: <button data-n="balcon">Balcón</button><button data-n="ventana">Ventana</button><button data-n="balconera">Balconera</button><button data-n="puerta">Puerta</button><button data-n="reja">Reja</button></div>
+    <div class="leyenda dato"><span style="background:#2f7de1"></span>balcón<span style="background:#d23ab4"></span>ventana<span style="background:#18b5d6"></span>balconera<span style="background:#ee8a12"></span>puerta<span style="background:#3aa655"></span>reja<span style="background:#5d5d5d"></span>tapar (se borra de la foto)</div>
+    <div>Añadir: <button data-n="balcon">Balcón</button><button data-n="ventana">Ventana</button><button data-n="balconera">Balconera</button><button data-n="puerta">Puerta</button><button data-n="reja">Reja</button><button data-n="tapar" title="Marca una persona, un coche o algo que estorbe: se borra de la foto y se rellena con la fachada de al lado">Tapar</button></div>
     <div class="lienzo" id="edLienzo"><img id="edImg" alt="Foto enderezada de la fachada"><svg id="edSvg"></svg></div>
     <div class="dato" id="edSelInfo">Toca un recuadro para moverlo; arrastra sus esquinas para cambiar el tamaño. Con un botón de «Añadir» elegido, arrastra sobre la foto para dibujar uno nuevo.</div>
-    <div><button id="edBorrar">Borrar el seleccionado</button><select id="edTipo" aria-label="Tipo del seleccionado"><option value="balcon">balcón</option><option value="ventana">ventana</option><option value="balconera">balconera</option><option value="puerta">puerta</option><option value="reja">reja</option></select><button id="edDeshacer">Volver a lo detectado</button></div>
+    <div><button id="edBorrar">Borrar el seleccionado</button><select id="edTipo" aria-label="Tipo del seleccionado"><option value="balcon">balcón</option><option value="ventana">ventana</option><option value="balconera">balconera</option><option value="puerta">puerta</option><option value="reja">reja</option><option value="tapar">tapar</option></select><button id="edDeshacer">Volver a lo detectado</button></div>
   </section>
   <section id="edSinFachada" class="dato">Esta casa no tiene fachada con foto en esta prueba (solo las de la calle Andalucía). Puedes elegir una foto de las cercanas para ella y guardar una nota.</section>
   <section><h3>Fotos del Catastro: la suya y las cercanas</h3>
@@ -381,7 +381,7 @@ if (qs.get('orb')) { const [x, zz, d, yw, pt] = qs.get('orb').split(',').map(Num
 // ---------- editor de casas: tocar una casa, ver su referencia y sus fotos, corregir balcones y huecos, guardar
 // Las ediciones se guardan en la base de datos de la página (Claude las lee para rehacer la casa en Python);
 // sin base de datos, en este navegador. También se pueden copiar o descargar como JSON.
-const COLOR = { balcon: '#2f7de1', ventana: '#d23ab4', balconera: '#18b5d6', puerta: '#ee8a12', reja: '#3aa655' };
+const COLOR = { balcon: '#2f7de1', ventana: '#d23ab4', balconera: '#18b5d6', puerta: '#ee8a12', reja: '#3aa655', tapar: '#5d5d5d' };
 let editar = false, sel = null, ed = null, añadir = null, marca = null;
 const ediciones = {};                       // ref -> edición guardada
 let db = null;
@@ -446,7 +446,7 @@ function abrir(ci) {
 }
 function detectados(info) {
   return info.elementos.map(e => e.tipo === 'balcon' ? { tipo: 'balcon', u0: e.u0, u1: e.u1, y0: e.y, y1: e.y + (e.alto || 1), vuelo: e.vuelo }
-    : e.tipo === 'reja' ? { tipo: 'reja', u0: e.u0, u1: e.u1, y0: e.y0, y1: e.y1 }
+    : e.tipo === 'reja' || e.tipo === 'tapar' ? { tipo: e.tipo, u0: e.u0, u1: e.u1, y0: e.y0, y1: e.y1 }
     : { tipo: 'hueco', clase: e.clase, u0: e.u0, u1: e.u1, y0: e.y0, y1: e.y1 });
 }
 $('#edDeshacer').onclick = () => { const info = esc.fotos[ed.ref]; ed.elementos = detectados(info); ed.i = null; dibujar(); estado('Vuelve a lo detectado (sin guardar).'); };
@@ -467,6 +467,7 @@ function dibujar() {
     const r = document.createElementNS(NS, 'rect');
     Object.entries({ x: x0, y: ya, width: Math.max(4, x1 - x0), height: Math.max(4, yb - ya), fill: col, 'fill-opacity': i === ed.i ? .28 : .1, stroke: col, 'stroke-width': i === ed.i ? 7 : 4 })
       .forEach(([k, v]) => r.setAttribute(k, v));
+    if (e.tipo === 'tapar') { r.setAttribute('stroke', '#111'); r.setAttribute('stroke-dasharray', '18 10'); r.setAttribute('fill', '#000'); r.setAttribute('fill-opacity', i === ed.i ? .35 : .22); }
     r.dataset.i = i; r.dataset.p = 'mover'; svg.appendChild(r);
     if (i === ed.i) for (const [p, cx, cy] of [['nw', x0, ya], ['ne', x1, ya], ['sw', x0, yb], ['se', x1, yb]]) {
       const h = document.createElementNS(NS, 'circle');
@@ -485,7 +486,7 @@ $('#edSvg').addEventListener('pointerdown', ev => {
   ev.preventDefault(); $('#edSvg').setPointerCapture(ev.pointerId);
   const [x, y] = pSvg(ev);
   if (añadir) {
-    const t = añadir, e = t === 'balcon' ? { tipo: 'balcon', vuelo: .5 } : t === 'reja' ? { tipo: 'reja' } : { tipo: 'hueco', clase: t };
+    const t = añadir, e = t === 'balcon' ? { tipo: 'balcon', vuelo: .5 } : t === 'reja' || t === 'tapar' ? { tipo: t } : { tipo: 'hueco', clase: t };
     Object.assign(e, { u0: x / 1000, u1: x / 1000, y0: mDeY(y), y1: mDeY(y) });
     ed.elementos.push(e); ed.i = ed.elementos.length - 1;
     arr = { p: 'nuevo', x, y }; añadir = null; botonesAñadir(); dibujar(); return;
@@ -516,7 +517,7 @@ const soltar = () => {
   if (arr && arr.p === 'nuevo' && ed.i != null) {
     const e = ed.elementos[ed.i];
     if (e.u1 - e.u0 < .01 || e.y1 - e.y0 < .15) {            // un toque sin arrastrar: tamaño típico
-      const w = e.tipo === 'balcon' ? .16 : .08, c = e.u0, h = e.tipo === 'balcon' ? 1 : (e.clase === 'puerta' ? 2.2 : e.clase === 'balconera' ? 2.2 : 1.4);
+      const w = e.tipo === 'balcon' ? .16 : e.tipo === 'tapar' ? .12 : .08, c = e.u0, h = e.tipo === 'balcon' ? 1 : e.tipo === 'tapar' ? 1.8 : (e.clase === 'puerta' ? 2.2 : e.clase === 'balconera' ? 2.2 : 1.4);
       Object.assign(e, { u0: Math.max(0, c - w / 2), u1: Math.min(1, c + w / 2), y1: e.y0 + h });
       if (e.clase === 'puerta') { e.y0 = 0; e.y1 = h; }
     }
@@ -531,7 +532,7 @@ $('#edBorrar').onclick = () => { if (ed.i == null) return; ed.elementos.splice(e
 $('#edTipo').onchange = () => {
   const e = ed.elementos[ed.i]; if (!e) return; const t = $('#edTipo').value;
   for (const k of ['clase', 'vuelo']) delete e[k];
-  if (t === 'balcon') { e.tipo = 'balcon'; e.vuelo = .5; } else if (t === 'reja') e.tipo = 'reja'; else { e.tipo = 'hueco'; e.clase = t; }
+  if (t === 'balcon') { e.tipo = 'balcon'; e.vuelo = .5; } else if (t === 'reja' || t === 'tapar') e.tipo = t; else { e.tipo = 'hueco'; e.clase = t; }
   dibujar();
 };
 

@@ -1,14 +1,63 @@
 [
  {
   "ref": "1678409PB9217N",
-  "nota": "",
+  "nota": "Quitar a la mujer y al hombre que pasan por delante (herramienta Tapar).",
   "foto": null,
   "elementos": [
-   {"tipo": "balcon", "u0": 0.175, "u1": 0.296, "y0": 3.657, "y1": 4.857, "vuelo": 0.5},
-   {"tipo": "balcon", "u0": 0.532, "u1": 0.767, "y0": 3.753, "y1": 4.833, "vuelo": 0.5},
-   {"tipo": "hueco", "clase": "ventana", "u0": 0.832, "u1": 0.904, "y0": 4.45, "y1": 5.29},
-   {"tipo": "hueco", "clase": "balconera", "u0": 0.662, "u1": 0.73, "y0": 3.75, "y1": 5.24},
-   {"tipo": "hueco", "clase": "balconera", "u0": 0.194, "u1": 0.278, "y0": 3.66, "y1": 5.86}
+   {
+    "tipo": "balcon",
+    "u0": 0.175,
+    "u1": 0.296,
+    "y0": 3.657,
+    "y1": 4.857,
+    "vuelo": 0.5
+   },
+   {
+    "tipo": "balcon",
+    "u0": 0.532,
+    "u1": 0.767,
+    "y0": 3.753,
+    "y1": 4.833,
+    "vuelo": 0.5
+   },
+   {
+    "tipo": "hueco",
+    "clase": "ventana",
+    "u0": 0.832,
+    "u1": 0.904,
+    "y0": 4.45,
+    "y1": 5.29
+   },
+   {
+    "tipo": "hueco",
+    "clase": "balconera",
+    "u0": 0.662,
+    "u1": 0.73,
+    "y0": 3.75,
+    "y1": 5.24
+   },
+   {
+    "tipo": "hueco",
+    "clase": "balconera",
+    "u0": 0.194,
+    "u1": 0.278,
+    "y0": 3.66,
+    "y1": 5.86
+   },
+   {
+    "tipo": "tapar",
+    "u0": 0.194,
+    "u1": 0.536,
+    "y0": 0.0,
+    "y1": 2.377
+   },
+   {
+    "tipo": "tapar",
+    "u0": 0.924,
+    "u1": 1.0,
+    "y0": 0.879,
+    "y1": 2.564
+   }
   ],
   "actualizado": "2026-12-02T20:10:44.559Z"
  }
