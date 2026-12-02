@@ -12,6 +12,8 @@ Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
   - Las fotos se **enderezan** (`scripts/enderezar.py`): se buscan las líneas rectas de la foto, los puntos de fuga de las verticales y de las horizontales de la fachada, y con ellos el giro de la cámara; la foto se pone de frente con sus proporciones reales y se recorta a la fachada. Sale bien en 25 de las 26; la otra se recorta sin enderezar. Comparación en `demo/capturas/fotos_enderezadas.jpg`.
   - Si la fachada es bastante más larga que lo que sale en la foto (a la altura de la casa), la foto se **repite** en lugar de estirarse.
   - El resto de muros de la casa se pintan con el **color de pared y de zócalo** sacado de su foto.
+  - Cada foto se divide **por zonas** (`scripts/zonas.py`): el **cielo** se vuelve transparente, así que el muro acaba con la silueta real del pretil, las cornisas y los remates; por debajo de la silueta se busca la **cornisa** (lo de encima es el pretil de la azotea) y, con el número de plantas del Catastro, las líneas de los **forjados** (vuelo de los balcones, impostas). Cada planta de la foto se coloca a la altura de su planta en 3D (3,2 m por planta) y la azotea queda a la altura de la cornisa. Comprobación en `demo/capturas/zonas.jpg` (rojo: cielo; amarillo: pretil; verde: plantas).
+  - Si una foto no se puede enderezar, la casa lleva solo sus colores.
 
 Se abre con `demo/index.html` desde un servidor web (no funciona abriendo el archivo directamente, porque carga `escena.json` y las fotos). Botones: **A pie** (WASD o flechas y arrastrar para mirar) o **Desde el aire**, y **Fotos** para comparar con los muros en blanco. Capturas en `demo/capturas/`.
 

@@ -101,11 +101,13 @@ const M = { pos: [], col: [] };
 const zocaloGris = new THREE.Color(0xb7a58a);
 const rgb = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
 for (const c of esc.casas) {
-  const r = c.r, y0 = c.b - 1.0, y1 = c.b + c.h;
+  const r = c.r, y0 = c.b - 1.0;
   // si la casa tiene foto, todos sus muros llevan el color de pared y de zócalo sacado de ella
   const info = c.ref && esc.fotos[c.ref];
   const blanco = info ? rgb(info.pared) : new THREE.Color(blancos[(r.length * 7 + Math.round(c.b * 10)) % blancos.length]);
   const zocalo = info ? rgb(info.zocalo) : zocaloGris;
+  // la parte con la fachada de la foto acaba en la cornisa que se ve en la foto; el pretil lo pone la foto
+  const y1 = c.b + (c.f && info && info.hf ? info.hf : c.h);
   const conFoto = new Set();
   if (c.f) for (const [a, b] of c.f) conFoto.add(`${a}|${b}`).add(`${b}|${a}`);
   for (let k = 0; k < r.length; k++) {
@@ -127,14 +129,19 @@ for (const c of esc.casas) {
   // mucho más larga, la foto se repite en vez de estirarse.
   if (c.f && c.foto) {
     const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = largos.reduce((s, v) => s + v, 0);
-    const anchoFoto = info && info.asp ? info.asp * c.h : total;
+    const V = info.v || [[0, 0], [1, c.h]];   // [v de la textura, metros sobre el suelo]: suelo, forjados, cornisa, pretil
+    const anchoFoto = info && info.asp ? info.asp * V[V.length - 1][1] : total;
     const veces = total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1;
     let u = 0;
     const g = fotosGeo.get(c.foto) || { pos: [], uv: [] };
     c.f.forEach(([a, b], i) => {
       const u1 = u + veces * largos[i] / total;
-      const P = [[a[0], c.b, a[1], u, 0], [b[0], c.b, b[1], u1, 0], [b[0], y1, b[1], u1, 1], [a[0], y1, a[1], u, 1]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { g.pos.push(P[k][0], P[k][1], P[k][2]); g.uv.push(P[k][3], P[k][4]); }
+      // una banda por zona, para que cada planta de la foto caiga a la altura de su planta
+      for (let j = 0; j + 1 < V.length; j++) {
+        const [va, ma] = V[j], [vb, mb] = V[j + 1], ya = c.b + ma, yb = c.b + mb;
+        const P = [[a[0], ya, a[1], u, va], [b[0], ya, b[1], u1, va], [b[0], yb, b[1], u1, vb], [a[0], yb, a[1], u, vb]];
+        for (const k of [0, 1, 2, 0, 2, 3]) { g.pos.push(P[k][0], P[k][1], P[k][2]); g.uv.push(P[k][3], P[k][4]); }
+      }
       // por debajo de la foto, hasta el suelo, zócalo
       quad(M, a, b, y0, c.b, zocalo.toArray());
       u = u1;
@@ -169,9 +176,10 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
   g.computeVertexNormals();
-  const t = await tex(`fotos/${ref}.jpg`);
+  const t = await tex(`fotos/${ref}.webp`);
   t.wrapS = THREE.RepeatWrapping;
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
+  // el cielo de la foto es transparente: el muro acaba con la silueta real de la casa
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, alphaTest: 0.5 }));
   m.receiveShadow = true;
   m.userData.blanco = new THREE.MeshLambertMaterial({ color: d.pared, side: THREE.DoubleSide });
   m.userData.foto = m.material;

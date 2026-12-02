@@ -46,12 +46,17 @@ L = next(c['ls'] for c in calles if c['id'] == CALLE)
 # --- fotos: enderezadas de frente (scripts/enderezar.py), con su proporción y sus colores
 sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
-def recortar(ref):
+from zonas import zonas
+def recortar(ref, plantas):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
     if not os.path.exists(src): return None
     r = enderezar(src)
-    r['img'].save(os.path.join(OUT, 'fotos', ref + '.jpg'), quality=82)
-    return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': r['ok']}
+    if not r['ok']:   # sin enderezar la foto queda torcida: la casa lleva solo sus colores
+        return {'asp': None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': False}
+    z = zonas(r['img'], plantas)              # cielo transparente, cornisa y forjados
+    z['rgba'].save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
+    return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'],
+            'ok': r['ok'], 'v': z['v'], 'hf': z['hf']}
 
 # --- casas
 casas = []
@@ -89,9 +94,10 @@ for ref, partes in por_ref.items():
         cosang = abs((x1 - x0) * cx_ + (y1 - y0) * cy_) / (lon * math.hypot(cx_, cy_) + 1e-9)
         if d < dmin + 1.5 and cosang > .85: aristas.append(k)
     if not aristas: continue
-    tam = recortar(ref)
+    tam = recortar(ref, c['pl'])
     if not tam: continue
     fotos[ref] = tam
+    if not tam['ok']: continue
     # cada arista, orientada de izquierda a derecha según se mira desde la calle, y ordenadas igual
     segs = []
     for k in aristas:

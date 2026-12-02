@@ -141,7 +141,7 @@ def enderezar(ruta, ancho_salida=768):
     t1 = max(np.percentile(pv[:, 1], 98), np.percentile(ph[:, 1], 98))
     ds, dt = s1 - s0, t1 - t0
     if ds <= 0 or dt <= 0: return falla('recuadro vacío')
-    s0 -= ds * .02; s1 += ds * .02; t0 -= dt * .03; t1 += dt * .02
+    s0 -= ds * .02; s1 += ds * .02; t0 -= dt * .12; t1 += dt * .02  # margen arriba para ver la silueta contra el cielo
     asp = (s1 - s0) / (t1 - t0)
     if not 0.25 < asp < 6: return falla(f'proporción rara ({asp:.2f})')
     W = ancho_salida; Hh = int(round(W / asp))
