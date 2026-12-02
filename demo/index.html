@@ -147,6 +147,26 @@ function interp(x, xs, ys) {
   for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1] || 1);
   return ys[ys.length - 1];
 }
+// ---------- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía y adoquín en las demás
+{
+  const suelos = await (await fetch('suelos.json')).json();
+  const tA = await tex('suelo_andalucia.jpg'), tB = await tex('suelo_adoquin.jpg');
+  if (tA) { tA.wrapS = THREE.RepeatWrapping; tA.wrapT = THREE.ClampToEdgeWrapping; }
+  if (tB) { tB.wrapS = tB.wrapT = THREE.RepeatWrapping; }
+  const mat = {
+    andalucia: new THREE.MeshLambertMaterial({ map: tA, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    adoquin: new THREE.MeshLambertMaterial({ map: tB, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  };
+  for (const s of suelos) {
+    const g = new THREE.BufferGeometry();
+    const pos = s.modo === 'andalucia' ? s.pos.map((v, i) => i % 3 === 1 ? v + .02 : v) : s.pos;   // la principal, por encima en los cruces
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
+    g.setIndex(s.idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat[s.modo]); m.receiveShadow = true; m.renderOrder = s.modo === 'andalucia' ? 2 : 1;
+    scene.add(m);
+  }
+}
 const uvOrto = (x, zz) => [(x - cx0) / (cx1 - cx0), 1 - (zz - cz0) / (cz1 - cz0)];
 
 // ---------- casas

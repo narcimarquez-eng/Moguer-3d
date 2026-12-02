@@ -276,6 +276,26 @@ for ref, partes in por_ref.items():
     if tam: poner_fachada(ref, ref, segsA, normA, c0, tam)
 print('esquinas partidas:', esquinas)
 
+# --- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía y adoquín en las demás
+from suelos import textura_andalucia, textura_adoquin, anchos, cinta
+casas_poly = [Polygon(f['geometry']['coordinates'][0]) for f in feats]
+cerca = Polygon([(E0 - 30, N0 - 30), (E1 + 30, N0 - 30), (E1 + 30, N1 + 30), (E0 - 30, N1 + 30)])
+casas_poly = [P for P in casas_poly if P.is_valid and P.intersects(cerca)]
+suelos = []
+for c in calles:
+    if c['tipo'] in ('footway', 'service', 'proposed', 'track', 'path', 'steps', 'cycleway'): continue
+    pts = [(x + CX, -z + CY) for x, z in c['p']]
+    if len(pts) < 2: continue
+    ancho, off = anchos(LineString(pts), casas_poly)
+    modo = 'andalucia' if c['id'] == CALLE else 'adoquin'
+    if modo == 'andalucia': ancho_and = ancho
+    m = cinta(pts, ancho, off, cota, CX, CY, modo)
+    if m: c['ancho'], c['off'] = ancho, off; suelos.append(m)
+textura_andalucia(ancho_and).save(os.path.join(OUT, 'suelo_andalucia.jpg'), quality=85)
+textura_adoquin().save(os.path.join(OUT, 'suelo_adoquin.jpg'), quality=85)
+json.dump(suelos, open(os.path.join(OUT, 'suelos.json'), 'w'), separators=(',', ':'))
+print('suelos:', len(suelos), 'calles; calle Andalucía de', ancho_and, 'm')
+
 # fotos originales del Catastro (sin enderezar), para verlas en el editor, también las de casas sin fachada a la calle
 os.makedirs(os.path.join(OUT, 'fotos', 'orig'), exist_ok=True)
 originales = {}
