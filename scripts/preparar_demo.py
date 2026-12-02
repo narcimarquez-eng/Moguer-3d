@@ -1,0 +1,124 @@
+"""Prepara la escena de prueba de la calle Andalucía: relieve, ortofoto, casas y fotos de fachada.
+
+Entrada (en ../datos, fuera del repositorio): mdt02_moguer.tif, casas.geojson, osm_calles.json,
+orto_demo.jpg y fotos/<ref>.jpg. Salida: demo/escena.json, demo/orto.jpg y demo/fotos/<ref>.jpg.
+Coordenadas locales: x = este, z = -norte, en metros desde el centro del recuadro; y = cota.
+"""
+import json, math, os, sys
+import numpy as np, rasterio
+from PIL import Image, ImageFile
+from pyproj import Transformer
+from shapely.geometry import LineString, Polygon
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+DAT = sys.argv[1] if len(sys.argv) > 1 else '/home/user/datos'
+OUT = os.path.join(os.path.dirname(__file__), '..', 'demo')
+E0, N0, E1, N1 = 691367, 4127420, 691687, 4127740
+CX, CY = (E0 + E1) / 2, (N0 + N1) / 2
+CALLE = 265878799  # Calle Andalucía (OSM)
+
+# --- relieve: rejilla de 2 m del MDT02
+mdt = rasterio.open(os.path.join(DAT, 'mdt02_moguer.tif'))
+win = rasterio.windows.from_bounds(E0, N0, E1, N1, mdt.transform)
+Z = mdt.read(1, window=win).astype(float)          # filas de norte a sur
+ny, nx = Z.shape
+def cota(e, n):
+    fx = (e - E0) / 2 - .5; fy = (N1 - n) / 2 - .5
+    i = min(max(int(fx), 0), nx - 2); j = min(max(int(fy), 0), ny - 2)
+    tx = min(max(fx - i, 0), 1); ty = min(max(fy - j, 0), 1)
+    a = Z[j, i] * (1 - tx) + Z[j, i + 1] * tx; b = Z[j + 1, i] * (1 - tx) + Z[j + 1, i + 1] * tx
+    return a * (1 - ty) + b * ty
+# El MDT es de suelo desnudo, pero dentro de las manzanas puede quedar algo alto; las casas se
+# apoyan en la cota mínima de su contorno.
+
+# --- calle
+t = Transformer.from_crs(4326, 25829, always_xy=True)
+osm = json.load(open(os.path.join(DAT, 'osm_calles.json')))
+calles = []
+for e in osm['elements']:
+    if 'highway' not in e['tags'] or e['tags']['highway'] in ('proposed',): continue
+    pts = [t.transform(p['lon'], p['lat']) for p in e['geometry']]
+    ls = LineString(pts)
+    if ls.intersects(Polygon([(E0, N0), (E1, N0), (E1, N1), (E0, N1)])):
+        calles.append({'id': e['id'], 'nombre': e['tags'].get('name', ''), 'tipo': e['tags']['highway'],
+                       'p': [[round(x - CX, 2), round(-(y - CY), 2)] for x, y in pts], 'ls': ls})
+L = next(c['ls'] for c in calles if c['id'] == CALLE)
+
+# --- fotos: recorta el cielo de arriba y un poco de suelo y bordes
+def recortar(ref):
+    src = os.path.join(DAT, 'fotos', ref + '.jpg')
+    if not os.path.exists(src): return None
+    im = Image.open(src).convert('RGB')
+    im.thumbnail((1024, 1024))
+    a = np.asarray(im).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    cielo = (b > r + 25) & (b > 110)
+    w = a.shape[1]; c0, c1 = int(w * .12), int(w * .88)
+    frac = cielo[:, c0:c1].mean(axis=1)
+    top = 0
+    for y in range(a.shape[0] // 2):
+        if frac[y] < .25: top = y; break
+    bot = int(a.shape[0] * .90)
+    im = im.crop((c0, top, c1, bot))
+    im.save(os.path.join(OUT, 'fotos', ref + '.jpg'), quality=82)
+    return [im.width, im.height]
+
+# --- casas
+casas = []
+caja = Polygon([(E0, N0), (E1, N0), (E1, N1), (E0, N1)])
+feats = json.load(open(os.path.join(DAT, 'casas.geojson')))['features']
+por_ref = {}
+for f in feats:
+    ring = f['geometry']['coordinates'][0]
+    P = Polygon(ring)
+    if not P.is_valid or not caja.contains(P.centroid): continue
+    pr = f['properties']
+    base = min(cota(x, y) for x, y in ring)
+    alto = 3.2 * (pr['plantas'] or 1) + (0.6 if (pr['plantas'] or 1) > 0 else 0)
+    c = {'ref': pr['ref'], 'pl': pr['plantas'], 'b': round(base, 2), 'h': round(alto, 2),
+         'r': [[round(x - CX, 2), round(-(y - CY), 2)] for x, y in ring[:-1]]}
+    casas.append(c)
+    if pr['ref'] and P.distance(L) < 8: por_ref.setdefault(pr['ref'], []).append((P.distance(L), c, ring))
+
+# fachada a la calle: aristas de la parte más cercana, paralelas y pegadas a la calle
+fotos = {}
+n_fach = 0
+for ref, partes in por_ref.items():
+    partes.sort(key=lambda p: p[0])
+    dmin, c, ring = partes[0]
+    aristas = []
+    for k in range(len(ring) - 1):
+        (x0, y0), (x1, y1) = ring[k], ring[k + 1]
+        lon = math.hypot(x1 - x0, y1 - y0)
+        if lon < 1.5: continue
+        m = ((x0 + x1) / 2, (y0 + y1) / 2)
+        d = L.distance(LineString([ring[k], ring[k + 1]]))
+        # dirección de la calle junto a la arista
+        s = L.project(LineString([m, m]).centroid); p0 = L.interpolate(max(s - 3, 0)); p1 = L.interpolate(min(s + 3, L.length))
+        cx_, cy_ = p1.x - p0.x, p1.y - p0.y
+        cosang = abs((x1 - x0) * cx_ + (y1 - y0) * cy_) / (lon * math.hypot(cx_, cy_) + 1e-9)
+        if d < dmin + 1.5 and cosang > .85: aristas.append(k)
+    if not aristas: continue
+    tam = recortar(ref)
+    if not tam: continue
+    fotos[ref] = tam
+    # cada arista, orientada de izquierda a derecha según se mira desde la calle, y ordenadas igual
+    segs = []
+    for k in aristas:
+        (ax, ay), (bx, by) = ring[k], ring[k + 1]
+        lon = math.hypot(bx - ax, by - ay); nx_, ny_ = -(by - ay) / lon, (bx - ax) / lon
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        from shapely.geometry import Point
+        if L.distance(Point(mx + nx_, my + ny_)) > L.distance(Point(mx - nx_, my - ny_)): nx_, ny_ = -nx_, -ny_
+        rx, ry = -ny_, nx_                      # derecha del que mira la fachada desde la calle
+        if (bx - ax) * rx + (by - ay) * ry < 0: (ax, ay), (bx, by) = (bx, by), (ax, ay)
+        segs.append(((ax + bx) / 2 * rx + (ay + by) / 2 * ry, [[round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]]))
+    segs.sort(key=lambda s: s[0])
+    c['f'] = [s[1] for s in segs]
+    c['foto'] = ref
+    n_fach += 1
+
+json.dump({'origen_utm': [CX, CY], 'epsg': 25829, 'caja': [E0 - CX, -(N1 - CY), E1 - CX, -(N0 - CY)],
+           'mdt': {'nx': nx, 'ny': ny, 'paso': 2, 'z': [round(v, 2) for v in Z.ravel().tolist()]},
+           'calles': [{k: v for k, v in c.items() if k != 'ls'} for c in calles],
+           'casas': casas, 'fotos': fotos}, open(os.path.join(OUT, 'escena.json'), 'w'), separators=(',', ':'))
+Image.open(os.path.join(DAT, 'orto_demo.jpg')).save(os.path.join(OUT, 'orto.jpg'), quality=85)
+print(len(casas), 'partes de casa,', n_fach, 'con foto; rejilla', nx, 'x', ny)
