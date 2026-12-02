@@ -40,6 +40,7 @@ def detectar(img, z, plantas):
     escala_u = 1 / w
     elems = []
 
+    gx_all = np.abs(cv2.Sobel(gris, cv2.CV_32F, 1, 0, ksize=3)) > 45
     # --- balcones de las plantas altas
     for k in range(1, len(lineas) - 1):
         y = lineas[k]; fh = lineas[k] - lineas[k + 1]
@@ -48,35 +49,70 @@ def detectar(img, z, plantas):
         dens = oscuro[y0:y1].mean(0)
         dens = np.convolve(dens, np.ones(5) / 5, mode='same')
         # barrotes: muchas rayas verticales seguidas en la franja
-        gx = np.abs(cv2.Sobel(gris[y0:y1], cv2.CV_32F, 1, 0, ksize=3)) > 45
-        barrotes = np.convolve(gx.mean(0), np.ones(9) / 9, mode='same')
+        barrotes = np.convolve(gx_all[y0:y1].mean(0), np.ones(9) / 9, mode='same')
         on = (dens > .22) | (barrotes > .2)
         on = cv2.morphologyEx(on.astype(np.uint8).reshape(1, -1), cv2.MORPH_CLOSE, np.ones((1, max(3, int(.25 * px_m))), np.uint8)).ravel() > 0
         for x0, x1 in tramos(on):
             ancho_m = (x1 - x0) / px_m
             if ancho_m < .6: continue
-            # el balcón vuela un poco más que el hueco
+            # dónde está la barandilla en la foto: filas seguidas con barrotes en ese ancho
+            r0, r1 = max(0, int(y - .65 * fh)), min(h, int(y + .25 * fh))
+            fil = np.convolve(gx_all[r0:r1, x0:x1].mean(1) + oscuro[r0:r1, x0:x1].mean(1) * .5, np.ones(3) / 3, mode='same')
+            run = max(tramos(fil > .2), key=lambda t: t[1] - t[0], default=None)
+            ybar, alto = y, 1.0
+            if run:
+                top, bot = r0 + run[0], r0 + run[1]
+                if .5 < (bot - top) / px_m < 1.5: ybar, alto = bot, m(top) - m(bot)
             margen = .15 * px_m
             elems.append({'tipo': 'balcon', 'u0': max(0, (x0 - margen) * escala_u), 'u1': min(1, (x1 + margen) * escala_u),
-                          'y': m(y), 'vuelo': .5 if ancho_m < 3 else .6})
+                          'y': m(ybar), 'alto': round(min(1.2, max(.8, alto)), 2), 'vuelo': .5 if ancho_m < 3 else .6,
+                          '_px': (int(x0), int(x1), int(ybar - alto * px_m), int(ybar))})
 
-    # --- huecos de la planta baja (puertas y ventanas con reja)
-    if len(lineas) >= 2:
-        pb0, pb1 = lineas[1], lineas[0]
+    # --- huecos de cada planta: ventanas, puertas balconeras y puertas
+    balcones = [e for e in elems if e['tipo'] == 'balcon']
+    for k in range(len(lineas) - 1):
+        pb0, pb1 = lineas[k + 1], lineas[k]
         mask = np.zeros_like(oscuro); mask[pb0:pb1] = oscuro[pb0:pb1]
         mask = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 5), np.uint8))
         n, lab, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
         for i in range(1, n):
             x, yy, ww, hh, area = st[i]
-            if ww / px_m < .45 or hh / px_m < .8 or ww / px_m > 4: continue
+            if ww / px_m < .45 or hh / px_m < .7 or ww / px_m > 3.5: continue
             if area / (ww * hh) < .45: continue
             abajo_m = m(yy + hh); arriba_m = m(yy)
-            if arriba_m - abajo_m > 3.0 or arriba_m - abajo_m < .7: continue
-            if abajo_m < .35:
-                elems.append({'tipo': 'puerta', 'u0': x * escala_u, 'u1': (x + ww) * escala_u, 'y0': 0, 'y1': arriba_m})
+            if arriba_m - abajo_m > 3.2 or arriba_m - abajo_m < .6: continue
+            u0, u1 = x * escala_u, (x + ww) * escala_u
+            if k == 0:
+                if abajo_m < .35:
+                    clase, abajo_m = 'puerta', 0.0
+                    elems.append({'tipo': 'puerta', 'u0': u0, 'u1': u1, 'y0': 0, 'y1': arriba_m})
+                else:
+                    clase = 'ventana'
+                    elems.append({'tipo': 'reja', 'u0': (x - 2) * escala_u, 'u1': (x + ww + 2) * escala_u,
+                                  'y0': abajo_m - .05, 'y1': arriba_m + .05})
             else:
-                elems.append({'tipo': 'reja', 'u0': (x - 2) * escala_u, 'u1': (x + ww + 2) * escala_u,
-                              'y0': abajo_m - .05, 'y1': arriba_m + .05})
+                bal = next((bb for bb in balcones if bb['u0'] <= (u0 + u1) / 2 <= bb['u1'] and abs(abajo_m - bb['y']) < .6), None)
+                if bal: clase, abajo_m = 'balconera', bal['y']
+                else: clase = 'ventana'
+            elems.append({'tipo': 'hueco', 'clase': clase, 'u0': u0, 'u1': u1, 'y0': round(abajo_m, 2), 'y1': round(arriba_m, 2)})
+
+    # --- puertas balconeras que no salen enteras (los barrotes las parten): el hueco oscuro sobre cada balcón
+    for bb in balcones:
+        if any(e['tipo'] == 'hueco' and e['clase'] == 'balconera' and bb['u0'] <= (e['u0'] + e['u1']) / 2 <= bb['u1'] for e in elems):
+            continue
+        x0, x1, ytop, ybot = bb['_px']
+        r0 = max(0, int(ytop - 1.4 * px_m))
+        zona = oscuro[r0:ytop, x0:x1]
+        if zona.size == 0: continue
+        for c0, c1 in tramos(np.convolve(zona.mean(0), np.ones(5) / 5, mode='same') > .35):
+            if (c1 - c0) / px_m < .5: continue
+            filas = zona[:, c0:c1].mean(1) > .4
+            if not filas.any(): continue
+            arriba = r0 + int(np.argmax(filas))
+            alto_m = m(arriba) - bb['y']
+            if 1.2 < alto_m < 3.0:
+                elems.append({'tipo': 'hueco', 'clase': 'balconera', 'u0': (x0 + c0) * escala_u, 'u1': (x0 + c1) * escala_u,
+                              'y0': round(bb['y'], 2), 'y1': round(m(arriba), 2)})
 
     # --- cornisa, con el color de la foto en esa franja
     yc = int(cornisa)
@@ -221,14 +257,39 @@ def construir(elems, segs, base, veces, normal_de, pared, alto_tejado):
                 losa = p + ey * (e['y'] - .12)
                 piezas.append(caja(losa, eu, en, ey, L, v, .12, sombra))           # losa de mármol o ladrillo
                 piezas.append(perfil(losa + en * 0, eu, en, ey, L, [(0, -.12), (v * .6, -.06), (v, 0)], sombra))  # moldura bajo la losa
-                piezas += barandilla(losa + ey * .12, eu, en, ey, L, v)
+                piezas += barandilla(losa + ey * .12, eu, en, ey, L, v, e.get('alto', 1.0))
         elif t == 'reja':
             for s0, s1 in tramos_u(e['u0'], e['u1']):
                 p, eu, en, _ = en_fachada(s0)
                 piezas += reja(p + ey * e['y0'], eu, en, ey, s1 - s0, e['y1'] - e['y0'])
                 piezas.append(caja(p + ey * (e['y0'] - .06), eu, en, ey, s1 - s0, .18, .06, sombra))  # poyete
+        elif t == 'hueco' and e['clase'] == 'ventana':
+            for s0, s1 in tramos_u(e['u0'], e['u1']):
+                p, eu, en, _ = en_fachada(s0)
+                piezas.append(caja(p - eu * .05 + ey * (e['y0'] - .06), eu, en, ey, s1 - s0 + .1, .08, .06, sombra))  # alféizar
         elif t == 'puerta':
             for s0, s1 in tramos_u(e['u0'], e['u1']):
                 p, eu, en, _ = en_fachada(s0)
                 piezas.append(caja(p, eu, en, ey, s1 - s0, .2, .04, sombra))       # escalón de entrada
     return piezas
+
+
+def borrar_barandillas(img, elems):
+    """Quita de la foto las barandillas que ya están en 3D: rellena sus barrotes con lo que los rodea."""
+    from PIL import Image
+    a = np.asarray(img.convert('RGB')).copy()
+    gris = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    mask = np.zeros(gris.shape, np.uint8)
+    for e in elems:
+        if e['tipo'] != 'balcon' or '_px' not in e: continue
+        x0, x1, y0, y1 = e['_px']
+        y0, y1 = max(0, y0), min(a.shape[0], y1 + 2)
+        trozo = gris[y0:y1, x0:x1].astype(np.float32)
+        if trozo.size == 0: continue
+        claro = np.percentile(trozo, 85)
+        d = (trozo < claro * .7).astype(np.uint8)
+        hueco = cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))   # la puerta balconera se queda
+        mask[y0:y1, x0:x1] = ((d > 0) & (hueco == 0)).astype(np.uint8) * 255
+    if not mask.any(): return img
+    mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))
+    return Image.fromarray(cv2.inpaint(a, mask, 4, cv2.INPAINT_TELEA))

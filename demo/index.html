@@ -88,6 +88,12 @@ const orto = await tex('orto.jpg');
   m.receiveShadow = true;
   scene.add(m);
 }
+// interpolación lineal por tramos (xs crecientes)
+function interp(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1] || 1);
+  return ys[ys.length - 1];
+}
 const uvOrto = (x, zz) => [(x - cx0) / (cx1 - cx0), 1 - (zz - cz0) / (cz1 - cz0)];
 
 // ---------- casas
@@ -134,19 +140,43 @@ for (const c of esc.casas) {
     const V = info.v || [[0, 0], [1, c.h]];   // [v de la textura, metros sobre el suelo]: suelo, forjados, cornisa, pretil
     const anchoFoto = info && info.asp ? info.asp * V[V.length - 1][1] : total;
     const veces = info.veces || (total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1);
-    let u = 0;
     const g = fotosGeo.get(c.foto) || { pos: [], uv: [] };
+    const vDe = m => interp(m, V.map(p => p[1]), V.map(p => p[0]));          // metros -> v de la foto
+    const ytop = V[V.length - 1][1];
+    // huecos (ventanas, balconeras, puertas) en metros a lo largo de la fachada, con las repeticiones de la foto
+    const huecos = [];
+    for (const h of info.huecos || []) for (let r = 0; r < veces; r++)
+      huecos.push({ s0: (r + h.u0) / veces * total, s1: (r + h.u1) / veces * total, y0: h.y0, y1: Math.min(h.y1, ytop), clase: h.clase });
+    const sombraHueco = blanco.clone().multiplyScalar(0.62).toArray();
+    let S0 = 0;
     c.f.forEach(([a, b], i) => {
-      const u1 = u + veces * largos[i] / total;
-      // una banda por zona, para que cada planta de la foto caiga a la altura de su planta
-      for (let j = 0; j + 1 < V.length; j++) {
-        const [va, ma] = V[j], [vb, mb] = V[j + 1], ya = c.b + ma, yb = c.b + mb;
-        const P = [[a[0], ya, a[1], u, va], [b[0], ya, b[1], u1, va], [b[0], yb, b[1], u1, vb], [a[0], yb, a[1], u, vb]];
-        for (const k of [0, 1, 2, 0, 2, 3]) { g.pos.push(P[k][0], P[k][1], P[k][2]); g.uv.push(P[k][3], P[k][4]); }
+      const L = largos[i], eu = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = c.fn ? c.fn[i] : [0, 0];
+      const pt = (s, m, d = 0) => [a[0] + eu[0] * s - n[0] * d, c.b + m, a[1] + eu[1] * s - n[1] * d];
+      const uvDe = (s, m) => [(S0 + s) / total * veces, vDe(m)];
+      // los huecos que caen en este tramo
+      const hs = huecos.map(h => ({ ...h, s0: Math.max(h.s0 - S0, 0), s1: Math.min(h.s1 - S0, L) })).filter(h => h.s1 - h.s0 > .15);
+      // rejilla: cortes en los bordes de los huecos y en las zonas de la foto (para que cada planta caiga en su sitio)
+      const xs = [...new Set([0, L, ...hs.flatMap(h => [h.s0, h.s1])])].sort((p, q) => p - q);
+      const ys = [...new Set([...V.map(p => p[1]), ...hs.flatMap(h => [h.y0, h.y1])].filter(m => m >= 0 && m <= ytop))].sort((p, q) => p - q);
+      const tri = (P) => { for (const k of [0, 1, 2, 0, 2, 3]) { g.pos.push(...P[k].p); g.uv.push(...P[k].uv); } };
+      for (let ix = 0; ix + 1 < xs.length; ix++) for (let iy = 0; iy + 1 < ys.length; iy++) {
+        const sa = xs[ix], sb = xs[ix + 1], ma = ys[iy], mb = ys[iy + 1], sc = (sa + sb) / 2, mc = (ma + mb) / 2;
+        if (hs.some(h => sc > h.s0 && sc < h.s1 && mc > h.y0 && mc < h.y1)) continue;     // dentro de un hueco
+        tri([[sa, ma], [sb, ma], [sb, mb], [sa, mb]].map(([s, m]) => ({ p: pt(s, m), uv: uvDe(s, m) })));
+      }
+      // cada hueco: el fondo, metido hacia dentro, con su trozo de foto, y los cuatro lados del hueco
+      for (const h of hs) {
+        const d = h.clase === 'ventana' ? .22 : .3;
+        tri([[h.s0, h.y0], [h.s1, h.y0], [h.s1, h.y1], [h.s0, h.y1]].map(([s, m]) => ({ p: pt(s, m, d), uv: uvDe(s, m) })));
+        const lado = (s1, m1, s2, m2) => {
+          const P = [pt(s1, m1), pt(s2, m2), pt(s2, m2, d), pt(s1, m1, d)];
+          for (const k of [0, 1, 2, 0, 2, 3]) { M.pos.push(...P[k]); M.col.push(...sombraHueco); }
+        };
+        lado(h.s0, h.y0, h.s0, h.y1); lado(h.s1, h.y0, h.s1, h.y1); lado(h.s0, h.y1, h.s1, h.y1); lado(h.s0, h.y0, h.s1, h.y0);
       }
       // por debajo de la foto, hasta el suelo, zócalo
       quad(M, a, b, y0, c.b, zocalo.toArray());
-      u = u1;
+      S0 += L;
     });
     g.pared = blanco;
     fotosGeo.set(c.foto, g);

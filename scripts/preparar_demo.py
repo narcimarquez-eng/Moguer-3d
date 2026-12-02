@@ -47,7 +47,7 @@ L = next(c['ls'] for c in calles if c['id'] == CALLE)
 sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
 from zonas import zonas
-from elementos import detectar, construir
+from elementos import detectar, construir, borrar_barandillas
 import trimesh
 def recortar(ref, plantas):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
@@ -56,9 +56,12 @@ def recortar(ref, plantas):
     if not r['ok']:   # sin enderezar la foto queda torcida: la casa lleva solo sus colores
         return {'asp': None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': False}
     z = zonas(r['img'], plantas)              # cielo transparente, cornisa y forjados
-    z['rgba'].save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
+    el = detectar(r['img'], z, plantas)       # balcones, huecos, rejas, cornisa
+    # las barandillas van en 3D: se borran de la foto para que no se vean dobles
+    limpia = borrar_barandillas(r['img'], el).convert('RGBA'); limpia.putalpha(z['rgba'].getchannel('A'))
+    limpia.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
     return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'],
-            'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_img': r['img'], '_z': z}
+            'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_el': el}
 
 # --- casas
 casas = []
@@ -124,17 +127,17 @@ for ref, partes in por_ref.items():
     ancho_foto = tam['asp'] * tam['v'][-1][1]
     tam['veces'] = round(total / ancho_foto) if total / ancho_foto >= 1.5 else 1
     # balcones, rejas, cornisa e impostas sacados de la foto, en 3D
-    img, z = tam.pop('_img'), tam.pop('_z')
-    el = detectar(img, z, c['pl'])
-    tam['elementos'] = el
+    el = tam.pop('_el')
+    c['fn'] = [list(map(lambda v: round(v, 4), normales[(tuple(a), tuple(b))])) for a, b in c['f']]
+    tam['huecos'] = [{k: v for k, v in e.items() if k != 'tipo'} for e in el if e['tipo'] == 'hueco']
     for e in el: cuenta[e['tipo']] = cuenta.get(e['tipo'], 0) + 1
     piezas += construir(el, c['f'], c['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])
+    tam['n_elementos'] = len(el)
 
 json.dump({'origen_utm': [CX, CY], 'epsg': 25829, 'caja': [E0 - CX, -(N1 - CY), E1 - CX, -(N0 - CY)],
            'mdt': {'nx': nx, 'ny': ny, 'paso': 2, 'z': [round(v, 2) for v in Z.ravel().tolist()]},
            'calles': [{k: v for k, v in c.items() if k != 'ls'} for c in calles],
            'casas': casas, 'fotos': fotos}, open(os.path.join(OUT, 'escena.json'), 'w'), separators=(',', ':'))
-for t in fotos.values(): t.pop('_img', None); t.pop('_z', None)
 # GLB con todos los elementos (los colores de vértice del glTF van en lineal)
 malla = trimesh.util.concatenate(piezas)
 col = malla.visual.vertex_colors.astype(float)
