@@ -24,6 +24,7 @@
     <button id="bVista">A pie</button>
     <button id="bFotos">Fotos: sí</button>
     <button id="bElem">Balcones: sí</button>
+    <button id="bBorrosas" title="Las fachadas con foto borrosa llevan la cal y el zócalo rehechos en Python">Borrosas: Python</button>
   </div>
   <div id="ayuda"></div>
 </div>
@@ -220,6 +221,12 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   m.receiveShadow = true;
   m.userData.blanco = new THREE.MeshLambertMaterial({ color: d.pared, side: THREE.DoubleSide });
   m.userData.foto = m.material;
+  // fachada borrosa: la textura es la arreglada en Python; la foto original, para comparar
+  if (esc.fotos[ref] && esc.fotos[ref].arreglada) {
+    const t0 = await tex(`fotos/${ref}.foto.webp`);
+    m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
+    if (t0) t0.wrapS = THREE.RepeatWrapping;
+  }
   scene.add(m); fotoMallas.push(m);
 }));
 
@@ -285,7 +292,16 @@ $('#bVista').onclick = () => ponModo(modo === 'vuelo' ? 'pie' : 'vuelo');
 let conFotos = true;
 $('#bFotos').onclick = () => {
   conFotos = !conFotos; $('#bFotos').textContent = `Fotos: ${conFotos ? 'sí' : 'no'}`; $('#bFotos').classList.toggle('off', !conFotos);
-  for (const m of fotoMallas) m.material = conFotos ? m.userData.foto : m.userData.blanco;
+  ponMateriales();
+};
+let arregladas = true;
+function ponMateriales() {
+  for (const m of fotoMallas)
+    m.material = !conFotos ? m.userData.blanco : (!arregladas && m.userData.original) ? m.userData.original : m.userData.foto;
+}
+$('#bBorrosas').onclick = () => {
+  arregladas = !arregladas; $('#bBorrosas').textContent = `Borrosas: ${arregladas ? 'Python' : 'foto'}`;
+  $('#bBorrosas').classList.toggle('off', !arregladas); ponMateriales();
 };
 let conElem = true;
 $('#bElem').onclick = () => {
@@ -296,6 +312,7 @@ ponModo('vuelo');
 // para capturas: ?cam=x,z,yaw,pitch[,alt] pone la vista a pie
 const qs = new URLSearchParams(location.search);
 if (qs.get('cam')) { const [x, zz, yw, pt] = qs.get('cam').split(',').map(Number); ponModo('pie'); pie.p.set(x, 0, zz); pie.yaw = yw; pie.pitch = pt; }
+if (qs.get('orig')) { arregladas = false; ponMateriales(); }
 if (qs.get('orb')) { const [x, zz, d, yw, pt] = qs.get('orb').split(',').map(Number); orb.t.set(x, cota(x, zz), zz); orb.dist = d; orb.yaw = yw; orb.pitch = pt; }
 
 // ---------- bucle

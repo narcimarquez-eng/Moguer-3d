@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
 from zonas import zonas
 from elementos import detectar, construir, borrar_barandillas
+from sintetica import nitidez, pintar
 import trimesh
 def recortar(ref, plantas):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
@@ -60,8 +61,17 @@ def recortar(ref, plantas):
     # las barandillas van en 3D: se borran de la foto para que no se vean dobles
     limpia = borrar_barandillas(r['img'], el).convert('RGBA'); limpia.putalpha(z['rgba'].getchannel('A'))
     limpia.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
+    # foto borrosa: la cal y el zócalo se rehacen nítidos en Python (scripts/sintetica.py); la foto original
+    # se queda aparte para poder compararlas en el visor
+    borrosa, pxm, lv = nitidez(r['img'], z)
+    extra = {'nitidez': round(float(lv)), 'px_m': round(float(pxm))}
+    if borrosa:
+        nueva, alto_z = pintar(limpia, z, el, r['aspecto'] * z['v'][-1][1])
+        os.replace(os.path.join(OUT, 'fotos', ref + '.webp'), os.path.join(OUT, 'fotos', ref + '.foto.webp'))
+        nueva.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=85)
+        extra.update({'arreglada': True, 'zocalo_m': alto_z})
     return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'],
-            'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_el': el}
+            'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_el': el, **extra}
 
 # --- casas
 casas = []
