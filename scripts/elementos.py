@@ -1,0 +1,234 @@
+"""Balcones, rejas, cornisas e impostas de una fachada, sacados de su foto y construidos en 3D.
+
+detectar(img, z, plantas) busca en la foto enderezada (con las zonas de zonas.py):
+- Balcones: en cada planta alta, la franja de algo menos de un metro por encima del forjado. Donde hay
+  balcón esa franja está ocupada por la barandilla y el hueco oscuro de la puerta balconera; donde hay
+  una ventana normal, por debajo del alféizar hay pared. Las columnas oscuras seguidas dan el ancho de
+  cada balcón (sueltos o corridos).
+- Huecos de la planta baja: zonas oscuras con forma de rectángulo. Las que llegan al suelo son puertas;
+  las que empiezan más arriba son ventanas, que en Moguer llevan casi siempre reja saliente.
+- Cornisa: la línea de cornisa de zonas.py, con el color de la foto en esa franja.
+- Impostas: líneas de forjado muy marcadas (moldura entre plantas).
+Todo en coordenadas de la foto: u de 0 a 1 a lo ancho y alturas en metros sobre el suelo.
+
+construir(elems, segs, base, veces, normal) pone los elementos sobre los tramos de la fachada 3D y
+devuelve mallas de trimesh (con color por vértice), listas para exportar a GLB.
+"""
+import math
+import numpy as np, cv2, trimesh
+
+HIERRO = [28, 28, 30, 255]
+
+
+def fila_a_metros(z, h):
+    """Función fila de la foto -> metros sobre el suelo, con los puntos de control de zonas.py."""
+    v = np.array(z['v'])
+    filas = (1 - v[:, 0]) * (h - 1)
+    orden = np.argsort(filas)
+    return lambda y: float(np.interp(y, filas[orden], v[orden, 1]))
+
+
+def detectar(img, z, plantas):
+    a = np.asarray(img.convert('RGB')); h, w = a.shape[:2]
+    gris = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    tope = z['filas']['tope']; lineas = z['filas']['lineas']; cornisa = z['filas']['cornisa']
+    fachada = np.arange(h)[:, None] >= tope[None, :]
+    pared = np.percentile(gris[fachada], 70) if fachada.any() else 200
+    oscuro = (cv2.blur(gris, (3, 3)) < pared * .55) & fachada
+    m = fila_a_metros(z, h)
+    px_m = (lineas[0] - lineas[-1]) / max(1e-6, z['hf'])   # píxeles por metro (en vertical)
+    escala_u = 1 / w
+    elems = []
+
+    # --- balcones de las plantas altas
+    for k in range(1, len(lineas) - 1):
+        y = lineas[k]; fh = lineas[k] - lineas[k + 1]
+        y0, y1 = int(y - .30 * fh), int(y - .04 * fh)
+        if y1 <= y0 + 2: continue
+        dens = oscuro[y0:y1].mean(0)
+        dens = np.convolve(dens, np.ones(5) / 5, mode='same')
+        # barrotes: muchas rayas verticales seguidas en la franja
+        gx = np.abs(cv2.Sobel(gris[y0:y1], cv2.CV_32F, 1, 0, ksize=3)) > 45
+        barrotes = np.convolve(gx.mean(0), np.ones(9) / 9, mode='same')
+        on = (dens > .22) | (barrotes > .2)
+        on = cv2.morphologyEx(on.astype(np.uint8).reshape(1, -1), cv2.MORPH_CLOSE, np.ones((1, max(3, int(.25 * px_m))), np.uint8)).ravel() > 0
+        for x0, x1 in tramos(on):
+            ancho_m = (x1 - x0) / px_m
+            if ancho_m < .6: continue
+            # el balcón vuela un poco más que el hueco
+            margen = .15 * px_m
+            elems.append({'tipo': 'balcon', 'u0': max(0, (x0 - margen) * escala_u), 'u1': min(1, (x1 + margen) * escala_u),
+                          'y': m(y), 'vuelo': .5 if ancho_m < 3 else .6})
+
+    # --- huecos de la planta baja (puertas y ventanas con reja)
+    if len(lineas) >= 2:
+        pb0, pb1 = lineas[1], lineas[0]
+        mask = np.zeros_like(oscuro); mask[pb0:pb1] = oscuro[pb0:pb1]
+        mask = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 5), np.uint8))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        for i in range(1, n):
+            x, yy, ww, hh, area = st[i]
+            if ww / px_m < .45 or hh / px_m < .8 or ww / px_m > 4: continue
+            if area / (ww * hh) < .45: continue
+            abajo_m = m(yy + hh); arriba_m = m(yy)
+            if arriba_m - abajo_m > 3.0 or arriba_m - abajo_m < .7: continue
+            if abajo_m < .35:
+                elems.append({'tipo': 'puerta', 'u0': x * escala_u, 'u1': (x + ww) * escala_u, 'y0': 0, 'y1': arriba_m})
+            else:
+                elems.append({'tipo': 'reja', 'u0': (x - 2) * escala_u, 'u1': (x + ww + 2) * escala_u,
+                              'y0': abajo_m - .05, 'y1': arriba_m + .05})
+
+    # --- cornisa, con el color de la foto en esa franja
+    yc = int(cornisa)
+    franja = a[max(0, yc - int(.25 * px_m)):yc + 2].reshape(-1, 3)
+    color = np.median(franja, 0) if len(franja) else np.array([235, 232, 225])
+    g = min(1.45, 240 / max(color.max(), 1)); color = np.clip(color * g, 0, 255)
+    elems.append({'tipo': 'cornisa', 'y': m(yc), 'color': [int(c) for c in color]})
+
+    # --- impostas: líneas de forjado muy marcadas
+    from zonas import perfil_horizontal
+    p = perfil_horizontal(a, tope)
+    for k in range(1, len(lineas) - 1):
+        if p[lineas[k]] > .45: elems.append({'tipo': 'imposta', 'y': m(lineas[k])})
+    return elems
+
+
+def tramos(on):
+    out, x0 = [], None
+    for x, v in enumerate(list(on) + [False]):
+        if v and x0 is None: x0 = x
+        if not v and x0 is not None: out.append((x0, x)); x0 = None
+    # unir tramos separados por menos de 6 píxeles (barrotes con mucho hueco)
+    j = []
+    for t in out:
+        if j and t[0] - j[-1][1] < 6: j[-1] = (j[-1][0], t[1])
+        else: j.append(t)
+    return j
+
+
+# ------------------------------------------------------------------ geometría
+
+def caja(p0, eu, en, ey, du, dn, dy, color):
+    """Caja con un vértice en p0 y aristas du·eu, dn·en, dy·ey (ejes de la fachada)."""
+    m = trimesh.creation.box(extents=[1, 1, 1])
+    v = m.vertices + .5
+    m.vertices = p0 + np.outer(v[:, 0] * du, eu) + np.outer(v[:, 1] * dn, en) + np.outer(v[:, 2] * dy, ey)
+    m.visual.vertex_colors = np.tile(color, (len(m.vertices), 1))
+    return m
+
+
+def perfil(p0, eu, en, ey, largo, pts, color):
+    """Moldura: extrusión de un perfil [(vuelo, altura), ...] a lo largo de eu."""
+    pts = list(pts)
+    V, F = [], []
+    for i, (a_, b_) in enumerate(pts):
+        V.append(p0 + en * a_ + ey * b_); V.append(p0 + eu * largo + en * a_ + ey * b_)
+    for i in range(len(pts) - 1):
+        a0, a1, b0, b1 = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+        F += [[a0, a1, b1], [a0, b1, b0]]
+    # tapas de los extremos
+    n = len(pts)
+    for i in range(1, n - 1):
+        F.append([0, 2 * i, 2 * (i + 1)]); F.append([1, 2 * (i + 1) + 1, 2 * i + 1])
+    m = trimesh.Trimesh(vertices=np.array(V), faces=np.array(F), process=False)
+    m.visual.vertex_colors = np.tile(color, (len(V), 1))
+    return m
+
+
+def barandilla(p0, eu, en, ey, largo, vuelo, alto=1.0):
+    """Barandilla de hierro de un balcón: pasamanos, barra baja y barrotes cada 12 cm, con laterales."""
+    piezas = []
+    g = .025
+    frente = p0 + en * (vuelo - .04)
+    piezas.append(caja(frente + ey * (alto - .04), eu, en, ey, largo, .05, .04, HIERRO))
+    piezas.append(caja(frente + ey * .08, eu, en, ey, largo, .03, .03, HIERRO))
+    for s in np.arange(.05, largo - .02, .12):
+        piezas.append(caja(frente + eu * s, eu, en, ey, g, g, alto - .04, HIERRO))
+    for lado in (0, largo - .04):            # laterales
+        base = p0 + eu * lado
+        piezas.append(caja(base + ey * (alto - .04), eu, en, ey, .04, vuelo, .04, HIERRO))
+        for d in np.arange(.08, vuelo - .04, .12):
+            piezas.append(caja(base + en * d, eu, en, ey, g, g, alto - .04, HIERRO))
+    return piezas
+
+
+def reja(p0, eu, en, ey, largo, alto, vuelo=.14):
+    """Reja de ventana saliente (cierro): marco y barrotes verticales y horizontales."""
+    piezas = []
+    g = .022
+    f = p0 + en * vuelo
+    for s in np.arange(0, largo + 1e-6, .11):
+        piezas.append(caja(f + eu * min(s, largo - g), eu, en, ey, g, g, alto, HIERRO))
+    for t in np.linspace(0, alto - g, max(3, int(alto / .35) + 1)):
+        piezas.append(caja(f + ey * t, eu, en, ey, largo, g, g, HIERRO))
+    for lado in (0, largo - g):
+        piezas.append(caja(p0 + eu * lado, eu, en, ey, g, vuelo, g, HIERRO))
+        piezas.append(caja(p0 + eu * lado + ey * (alto - g), eu, en, ey, g, vuelo, g, HIERRO))
+    return piezas
+
+
+def construir(elems, segs, base, veces, normal_de, pared, alto_tejado):
+    """Coloca los elementos sobre los tramos de la fachada.
+
+    segs: tramos [[ax, az], [bx, bz]] ordenados de izquierda a derecha según se mira desde la calle.
+    veces: cuántas veces se repite la foto a lo largo de la fachada.
+    normal_de(a, b): vector unitario (x, z) hacia la calle.
+    """
+    largos = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs]; total = sum(largos)
+    ey = np.array([0., 1., 0.])
+    piezas = []
+    pared = list(pared) + [255]
+    sombra = [int(c * .82) for c in pared[:3]] + [255]
+
+    def en_fachada(s):
+        """Distancia s a lo largo de la fachada -> (tramo, punto 3D, eu, en)."""
+        acc = 0
+        for (a, b), L in zip(segs, largos):
+            if s <= acc + L + 1e-6 or (a, b) == segs[-1]:
+                t = (s - acc) / L
+                eu = np.array([b[0] - a[0], 0, b[1] - a[1]]) / L
+                nx, nz = normal_de(a, b)
+                return np.array([a[0] + (b[0] - a[0]) * t, base, a[1] + (b[1] - a[1]) * t]), eu, np.array([nx, 0, nz]), acc + L - s
+            acc += L
+
+    def tramos_u(u0, u1):
+        """Los trozos de fachada (en metros) que ocupa [u0, u1] de la foto, con sus repeticiones."""
+        for r in range(veces):
+            s0 = (r + u0) / veces * total; s1 = (r + u1) / veces * total
+            # partir por tramos de fachada para que cada pieza vaya recta
+            acc = 0
+            for L in largos:
+                a_, b_ = max(s0, acc), min(s1, acc + L)
+                if b_ - a_ > .2: yield a_, b_
+                acc += L
+
+    for e in elems:
+        t = e['tipo']
+        if t == 'cornisa':
+            # moldura a todo lo largo: filete, cuarto bocel y vuelo, rematando en la azotea
+            y = e['y']; col = list(e['color']) + [255]
+            for s0, s1 in tramos_u(0, 1):
+                p, eu, en, _ = en_fachada(s0)
+                prof = [(0, -.28), (.06, -.26), (.1, -.18), (.2, -.08), (.26, -.02), (.26, .06), (0, .06)]
+                piezas.append(perfil(p + ey * y, eu, en, ey, s1 - s0, prof, col))
+        elif t == 'imposta':
+            for s0, s1 in tramos_u(0, 1):
+                p, eu, en, _ = en_fachada(s0)
+                piezas.append(perfil(p + ey * e['y'], eu, en, ey, s1 - s0, [(0, -.1), (.06, -.08), (.06, .02), (0, .04)], pared))
+        elif t == 'balcon':
+            for s0, s1 in tramos_u(e['u0'], e['u1']):
+                p, eu, en, _ = en_fachada(s0); L = s1 - s0; v = e['vuelo']
+                losa = p + ey * (e['y'] - .12)
+                piezas.append(caja(losa, eu, en, ey, L, v, .12, sombra))           # losa de mármol o ladrillo
+                piezas.append(perfil(losa + en * 0, eu, en, ey, L, [(0, -.12), (v * .6, -.06), (v, 0)], sombra))  # moldura bajo la losa
+                piezas += barandilla(losa + ey * .12, eu, en, ey, L, v)
+        elif t == 'reja':
+            for s0, s1 in tramos_u(e['u0'], e['u1']):
+                p, eu, en, _ = en_fachada(s0)
+                piezas += reja(p + ey * e['y0'], eu, en, ey, s1 - s0, e['y1'] - e['y0'])
+                piezas.append(caja(p + ey * (e['y0'] - .06), eu, en, ey, s1 - s0, .18, .06, sombra))  # poyete
+        elif t == 'puerta':
+            for s0, s1 in tramos_u(e['u0'], e['u1']):
+                p, eu, en, _ = en_fachada(s0)
+                piezas.append(caja(p, eu, en, ey, s1 - s0, .2, .04, sombra))       # escalón de entrada
+    return piezas

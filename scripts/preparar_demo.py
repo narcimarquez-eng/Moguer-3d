@@ -47,6 +47,8 @@ L = next(c['ls'] for c in calles if c['id'] == CALLE)
 sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
 from zonas import zonas
+from elementos import detectar, construir
+import trimesh
 def recortar(ref, plantas):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
     if not os.path.exists(src): return None
@@ -56,7 +58,7 @@ def recortar(ref, plantas):
     z = zonas(r['img'], plantas)              # cielo transparente, cornisa y forjados
     z['rgba'].save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=82)
     return {'asp': round(r['aspecto'], 3) if r['aspecto'] else None, 'pared': r['pared'], 'zocalo': r['zocalo'],
-            'ok': r['ok'], 'v': z['v'], 'hf': z['hf']}
+            'ok': r['ok'], 'v': z['v'], 'hf': z['hf'], '_img': r['img'], '_z': z}
 
 # --- casas
 casas = []
@@ -78,6 +80,8 @@ for f in feats:
 # fachada a la calle: aristas de la parte más cercana, paralelas y pegadas a la calle
 fotos = {}
 n_fach = 0
+piezas = []        # balcones, rejas, cornisas... de todas las fachadas (scripts/elementos.py)
+cuenta = {}
 for ref, partes in por_ref.items():
     partes.sort(key=lambda p: p[0])
     dmin, c, ring = partes[0]
@@ -99,7 +103,7 @@ for ref, partes in por_ref.items():
     fotos[ref] = tam
     if not tam['ok']: continue
     # cada arista, orientada de izquierda a derecha según se mira desde la calle, y ordenadas igual
-    segs = []
+    segs = []; normales = {}
     for k in aristas:
         (ax, ay), (bx, by) = ring[k], ring[k + 1]
         lon = math.hypot(bx - ax, by - ay); nx_, ny_ = -(by - ay) / lon, (bx - ax) / lon
@@ -108,15 +112,39 @@ for ref, partes in por_ref.items():
         if L.distance(Point(mx + nx_, my + ny_)) > L.distance(Point(mx - nx_, my - ny_)): nx_, ny_ = -nx_, -ny_
         rx, ry = -ny_, nx_                      # derecha del que mira la fachada desde la calle
         if (bx - ax) * rx + (by - ay) * ry < 0: (ax, ay), (bx, by) = (bx, by), (ax, ay)
-        segs.append(((ax + bx) / 2 * rx + (ay + by) / 2 * ry, [[round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]]))
+        a_l, b_l = [round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]
+        normales[(tuple(a_l), tuple(b_l))] = (nx_, -ny_)   # hacia la calle, en coordenadas locales
+        segs.append(((ax + bx) / 2 * rx + (ay + by) / 2 * ry, [a_l, b_l]))
     segs.sort(key=lambda s: s[0])
     c['f'] = [s[1] for s in segs]
     c['foto'] = ref
     n_fach += 1
+    # cuántas veces cabe la foto a lo largo de la fachada (con sus proporciones reales)
+    total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in c['f'])
+    ancho_foto = tam['asp'] * tam['v'][-1][1]
+    tam['veces'] = round(total / ancho_foto) if total / ancho_foto >= 1.5 else 1
+    # balcones, rejas, cornisa e impostas sacados de la foto, en 3D
+    img, z = tam.pop('_img'), tam.pop('_z')
+    el = detectar(img, z, c['pl'])
+    tam['elementos'] = el
+    for e in el: cuenta[e['tipo']] = cuenta.get(e['tipo'], 0) + 1
+    piezas += construir(el, c['f'], c['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])
 
 json.dump({'origen_utm': [CX, CY], 'epsg': 25829, 'caja': [E0 - CX, -(N1 - CY), E1 - CX, -(N0 - CY)],
            'mdt': {'nx': nx, 'ny': ny, 'paso': 2, 'z': [round(v, 2) for v in Z.ravel().tolist()]},
            'calles': [{k: v for k, v in c.items() if k != 'ls'} for c in calles],
            'casas': casas, 'fotos': fotos}, open(os.path.join(OUT, 'escena.json'), 'w'), separators=(',', ':'))
+for t in fotos.values(): t.pop('_img', None); t.pop('_z', None)
+# GLB con todos los elementos (los colores de vértice del glTF van en lineal)
+malla = trimesh.util.concatenate(piezas)
+col = malla.visual.vertex_colors.astype(float)
+col[:, :3] = ((col[:, :3] / 255) ** 2.2) * 255
+malla.visual.vertex_colors = col.round().astype(np.uint8)
+malla.export(os.path.join(OUT, 'elementos.glb'))            # para Godot, Unity, Blender...
+# la misma malla como glTF en un solo JSON (con el búfer dentro), que es lo que carga la página
+from trimesh.exchange.gltf import export_gltf
+g = export_gltf(trimesh.Scene(malla), embed_buffers=True)
+open(os.path.join(OUT, 'elementos.gltf.json'), 'wb').write(g['model.gltf'])
+print('elementos:', cuenta, '·', len(malla.faces), 'triángulos')
 Image.open(os.path.join(DAT, 'orto_demo.jpg')).save(os.path.join(OUT, 'orto.jpg'), quality=85)
 print(len(casas), 'partes de casa,', n_fach, 'con foto; rejilla', nx, 'x', ny)

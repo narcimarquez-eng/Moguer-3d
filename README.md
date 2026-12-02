@@ -14,6 +14,11 @@ Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
   - El resto de muros de la casa se pintan con el **color de pared y de zócalo** sacado de su foto.
   - Cada foto se divide **por zonas** (`scripts/zonas.py`): el **cielo** se vuelve transparente, así que el muro acaba con la silueta real del pretil, las cornisas y los remates; por debajo de la silueta se busca la **cornisa** (lo de encima es el pretil de la azotea) y, con el número de plantas del Catastro, las líneas de los **forjados** (vuelo de los balcones, impostas). Cada planta de la foto se coloca a la altura de su planta en 3D (3,2 m por planta) y la azotea queda a la altura de la cornisa. Comprobación en `demo/capturas/zonas.jpg` (rojo: cielo; amarillo: pretil; verde: plantas).
   - Si una foto no se puede enderezar, la casa lleva solo sus colores.
+- **Balcones, rejas, cornisas e impostas en 3D** (`scripts/elementos.py`), sacados de cada foto:
+  - Balcones: en cada planta alta se mira la franja de algo menos de un metro sobre el forjado; donde hay barandilla (barrotes verticales) o hueco de puerta balconera, hay balcón. Sale su ancho, sueltos o corridos, con losa, moldura por debajo y barandilla de barrotes con pasamanos y laterales.
+  - Planta baja: los huecos oscuros con forma de rectángulo; los que llegan al suelo son puertas (con escalón) y los demás ventanas con reja saliente y poyete.
+  - Cornisa con moldura a todo lo largo, del color de la foto en esa franja; impostas entre plantas donde la línea es muy marcada.
+  - Se exportan en `demo/elementos.glb` (para Godot, Unity, Blender…) y en `demo/elementos.gltf.json` (el mismo modelo, que carga la página). Detección en `demo/capturas/elementos_detectados.jpg` (azul: balcones; magenta: rejas; naranja: puertas; verde: cornisa; celeste: impostas).
 
 Se abre con `demo/index.html` desde un servidor web (no funciona abriendo el archivo directamente, porque carga `escena.json` y las fotos). Botones: **A pie** (WASD o flechas y arrastrar para mirar) o **Desde el aire**, y **Fotos** para comparar con los muros en blanco. Capturas en `demo/capturas/`.
 

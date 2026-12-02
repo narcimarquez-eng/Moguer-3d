@@ -23,12 +23,14 @@
   <div>
     <button id="bVista">A pie</button>
     <button id="bFotos">Fotos: sí</button>
+    <button id="bElem">Balcones: sí</button>
   </div>
   <div id="ayuda"></div>
 </div>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const AYUDA = {
   vuelo: 'Arrastra para girar, rueda o pellizco para acercar, botón derecho o dos dedos para desplazar.',
@@ -131,7 +133,7 @@ for (const c of esc.casas) {
     const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = largos.reduce((s, v) => s + v, 0);
     const V = info.v || [[0, 0], [1, c.h]];   // [v de la textura, metros sobre el suelo]: suelo, forjados, cornisa, pretil
     const anchoFoto = info && info.asp ? info.asp * V[V.length - 1][1] : total;
-    const veces = total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1;
+    const veces = info.veces || (total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1);
     let u = 0;
     const g = fotosGeo.get(c.foto) || { pos: [], uv: [] };
     c.f.forEach(([a, b], i) => {
@@ -186,6 +188,19 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   scene.add(m); fotoMallas.push(m);
 }));
 
+// ---------- balcones, rejas, cornisas e impostas (generados en Python: scripts/elementos.py)
+const elementos = [];
+{
+  const glb = await new GLTFLoader().loadAsync('elementos.gltf.json');
+  glb.scene.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    o.castShadow = o.receiveShadow = true;
+    elementos.push(o);
+  });
+  scene.add(glb.scene);
+}
+
 // ---------- cámara: vuelo (órbita) y a pie
 const calle = esc.calles.find(c => c.nombre === 'Calle Andalucía');
 const medio = calle.p[Math.floor(calle.p.length / 2)];
@@ -230,6 +245,11 @@ let conFotos = true;
 $('#bFotos').onclick = () => {
   conFotos = !conFotos; $('#bFotos').textContent = `Fotos: ${conFotos ? 'sí' : 'no'}`; $('#bFotos').classList.toggle('off', !conFotos);
   for (const m of fotoMallas) m.material = conFotos ? m.userData.foto : m.userData.blanco;
+};
+let conElem = true;
+$('#bElem').onclick = () => {
+  conElem = !conElem; $('#bElem').textContent = `Balcones: ${conElem ? 'sí' : 'no'}`; $('#bElem').classList.toggle('off', !conElem);
+  for (const m of elementos) m.visible = conElem;
 };
 ponModo('vuelo');
 // para capturas: ?cam=x,z,yaw,pitch[,alt] pone la vista a pie
