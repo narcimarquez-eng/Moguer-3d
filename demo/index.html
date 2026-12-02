@@ -165,13 +165,14 @@ for (const [ci, c] of esc.casas.entries()) {
   const iniM = M.pos.length / 9;
   const r = c.r, y0 = c.b - 1.0;
   // si la casa tiene foto, todos sus muros llevan el color de pared y de zócalo sacado de ella
-  const info = c.ref && esc.fotos[c.ref];
+  const fach = c.fach || [];                     // fachadas con foto de esta parte (dos en una esquina)
+  const info = (fach[0] && esc.fotos[fach[0].foto]) || (c.ref && esc.fotos[c.ref]);
   const blanco = info ? rgb(info.pared) : new THREE.Color(blancos[(r.length * 7 + Math.round(c.b * 10)) % blancos.length]);
   const zocalo = info ? rgb(info.zocalo) : zocaloGris;
   // la parte con la fachada de la foto acaba en la cornisa que se ve en la foto; el pretil lo pone la foto
-  const y1 = c.b + (c.f && info && info.hf ? info.hf : c.h);
+  const y1 = c.b + (fach.length && info && info.hf ? info.hf : c.h);
   const conFoto = new Set();
-  if (c.f) for (const [a, b] of c.f) conFoto.add(`${a}|${b}`).add(`${b}|${a}`);
+  for (const F of fach) for (const [a, b] of F.f) conFoto.add(`${a}|${b}`).add(`${b}|${a}`);
   for (let k = 0; k < r.length; k++) {
     const a = r[k], b = r[(k + 1) % r.length];
     if (conFoto.has(`${a}|${b}`)) continue;
@@ -190,14 +191,15 @@ for (const [ci, c] of esc.casas.entries()) {
   // fachada con foto: las aristas seguidas. La foto enderezada tiene sus proporciones reales: si a la
   // altura de la casa le corresponde un ancho parecido al de la fachada, se ajusta; si la fachada es
   // mucho más larga, la foto se repite en vez de estirarse.
-  if (c.f && c.foto) {
-    // una parcela puede dar a la calle con varias partes: la fachada es la suma de todas (c.ft) y esta parte
-    // empieza c.fo metros dentro de ella
-    const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = c.ft || largos.reduce((s, v) => s + v, 0);
+  for (const F of fach) {
+    // una parcela puede dar a la calle con varias partes: la fachada es la suma de todas (F.ft) y esta parte
+    // empieza F.fo metros dentro de ella. En una esquina, cada calle tiene su fachada con su trozo de foto.
+    const info = esc.fotos[F.foto]; if (!info) continue;
+    const largos = F.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = F.ft || largos.reduce((s, v) => s + v, 0);
     const V = info.v || [[0, 0], [1, c.h]];   // [v de la textura, metros sobre el suelo]: suelo, forjados, cornisa, pretil
     const anchoFoto = info && info.asp ? info.asp * V[V.length - 1][1] : total;
     const veces = info.veces || (total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1);
-    const g = fotosGeo.get(c.foto) || { pos: [], uv: [] };
+    const g = fotosGeo.get(F.foto) || { pos: [], uv: [] };
     const vDe = m => interp(m, V.map(p => p[1]), V.map(p => p[0]));          // metros -> v de la foto
     const ytop = V[V.length - 1][1];
     // huecos (ventanas, balconeras, puertas) en metros a lo largo de la fachada, con las repeticiones de la foto
@@ -205,9 +207,9 @@ for (const [ci, c] of esc.casas.entries()) {
     for (const h of info.huecos || []) for (let r = 0; r < veces; r++)
       huecos.push({ s0: (r + h.u0) / veces * total, s1: (r + h.u1) / veces * total, y0: h.y0, y1: Math.min(h.y1, ytop), clase: h.clase });
     const sombraHueco = blanco.clone().multiplyScalar(0.62).toArray();
-    let S0 = c.fo || 0;
-    c.f.forEach(([a, b], i) => {
-      const L = largos[i], eu = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = c.fn ? c.fn[i] : [0, 0];
+    let S0 = F.fo || 0;
+    F.f.forEach(([a, b], i) => {
+      const L = largos[i], eu = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = F.fn ? F.fn[i] : [0, 0];
       const pt = (s, m, d = 0) => [a[0] + eu[0] * s - n[0] * d, c.b + m, a[1] + eu[1] * s - n[1] * d];
       const uvDe = (s, m) => [(S0 + s) / total * veces, vDe(m)];
       // los huecos que caen en este tramo
@@ -236,7 +238,7 @@ for (const [ci, c] of esc.casas.entries()) {
       S0 += L;
     });
     g.pared = blanco;
-    fotosGeo.set(c.foto, g);
+    fotosGeo.set(F.foto, g);
   }
   rangosM.push([iniM, M.pos.length / 9, ci]);
 }
@@ -281,7 +283,8 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
     m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
     if (t0) t0.wrapS = THREE.RepeatWrapping;
   }
-  m.userData.ci = esc.casas.findIndex(c => c.foto === ref);
+  m.userData.ci = esc.casas.findIndex(c => (c.fach || []).some(F => F.foto === ref));
+  m.userData.clave = ref;
   scene.add(m); fotoMallas.push(m); tocables.push(m);
 }));
 
@@ -297,7 +300,7 @@ const elementos = [];
   } catch (e) { console.warn('sin balcones:', e); }
   if (glb) glb.scene.traverse(o => {
     if (!o.isMesh) return;
-    o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     o.castShadow = o.receiveShadow = true;
     elementos.push(o);
   });
@@ -406,14 +409,16 @@ function tocar(px, py) {
   ray.setFromCamera(new THREE.Vector2((px - r.left) / r.width * 2 - 1, -(py - r.top) / r.height * 2 + 1), camera);
   const hit = ray.intersectObjects(tocables, false)[0];
   if (!hit) return;
-  let ci = hit.object.userData.ci;
+  let ci = hit.object.userData.ci; const clave = hit.object.userData.clave;
   if (ci === undefined) { const R = hit.object.userData.rangos, f = hit.faceIndex; const q = R.find(([a, b]) => f >= a && f < b); ci = q && q[2]; }
   if (ci === undefined || ci < 0) return;
-  abrir(ci);
+  abrir(ci, clave);
 }
 
-function abrir(ci) {
+function abrir(ci, claveTocada) {
   const c = esc.casas[ci]; sel = { ci, c, ref: c.ref };
+  // la fachada que se edita: la tocada, o la primera de la casa, o la de su parcela
+  const clave = claveTocada || (c.fach && c.fach[0] && c.fach[0].foto) || c.ref || '';
   // resaltar la casa: su contorno en el suelo y en lo alto
   if (marca) scene.remove(marca);
   marca = new THREE.Group();
@@ -424,12 +429,13 @@ function abrir(ci) {
   marca.renderOrder = 10; scene.add(marca);
   const ref = c.ref || '';
   const partes = esc.casas.filter(k => k.ref && k.ref === ref).length;
-  $('#edTitulo').textContent = ref ? `Parcela ${ref}` : 'Casa sin referencia';
+  const infoC = esc.fotos[clave];
+  $('#edTitulo').textContent = ref ? `Parcela ${ref}${infoC && infoC.calle ? ' · fachada a ' + infoC.calle : ''}` : 'Casa sin referencia';
   $('#edDatos').textContent = `${c.pl || '?'} planta${c.pl === 1 ? '' : 's'} en esta parte · ${partes} parte${partes === 1 ? '' : 's'} de edificio en la parcela · suelo a ${c.b.toFixed(1)} m`;
   $('#edCatastro').href = ref.length >= 14 ? `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${ref.slice(0, 7)}&rc2=${ref.slice(7, 14)}` : 'https://www.sedecatastro.gob.es/';
-  const info = esc.fotos[ref];
-  const guardada = ediciones[ref];
-  ed = { ref, nota: guardada ? guardada.nota || '' : '', foto: guardada ? guardada.foto || null : null, elementos: null };
+  const info = esc.fotos[clave];
+  const guardada = ediciones[clave];
+  ed = { ref: clave, nota: guardada ? guardada.nota || '' : '', foto: guardada ? guardada.foto || null : null, elementos: null };
   const conFachada = !!(info && info.ok && info.elementos);
   $('#edFachada').style.display = conFachada ? '' : 'none';
   $('#edSinFachada').style.display = conFachada ? 'none' : '';
@@ -437,7 +443,7 @@ function abrir(ci) {
     ed.V = info.v;
     ed.elementos = guardada && guardada.elementos ? guardada.elementos.map(e => ({ ...e })) : detectados(info);
     $('#edImg').onload = () => dibujar();
-    $('#edImg').src = `fotos/${ref}.webp`;
+    $('#edImg').src = `fotos/${clave}.webp`;
   }
   $('#edNota').value = ed.nota;
   miniaturas();

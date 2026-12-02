@@ -192,6 +192,9 @@ def caja(p0, eu, en, ey, du, dn, dy, color):
     m = trimesh.creation.box(extents=[1, 1, 1])
     v = m.vertices + .5
     m.vertices = p0 + np.outer(v[:, 0] * du, eu) + np.outer(v[:, 1] * dn, en) + np.outer(v[:, 2] * dy, ey)
+    # si los ejes de la fachada van al revés (según hacia dónde mire), la caja queda vuelta del revés:
+    # se le da la vuelta a las caras para que se vean las de fuera
+    if np.dot(np.cross(eu * du, en * dn), ey * dy) < 0: m.invert()
     m.visual.vertex_colors = np.tile(color, (len(m.vertices), 1))
     return m
 
@@ -210,6 +213,7 @@ def perfil(p0, eu, en, ey, largo, pts, color):
     for i in range(1, n - 1):
         F.append([0, 2 * i, 2 * (i + 1)]); F.append([1, 2 * (i + 1) + 1, 2 * i + 1])
     m = trimesh.Trimesh(vertices=np.array(V), faces=np.array(F), process=False)
+    if m.volume < 0: m.invert()                  # caras hacia fuera
     m.visual.vertex_colors = np.tile(color, (len(V), 1))
     return m
 
@@ -378,3 +382,81 @@ def tapar(img, rects, z):
     rgb = cv2.inpaint(np.ascontiguousarray(a[..., :3]), borde, 3, cv2.INPAINT_TELEA)
     a[..., :3] = rgb
     return Image.fromarray(a, 'RGBA' if rgba else 'RGB')
+
+
+def vuelo_zocalo(img, z, elems, giro, alto_z):
+    """Cuánto sobresale el zócalo de la pared, por triangulación con el ángulo de la cámara.
+
+    La foto está enderezada para el plano de la pared. Un zócalo que sobresale p metros queda en otro plano,
+    más cerca de la cámara, y en la foto enderezada se ve corrido de lado p·tan(giro), donde giro es el
+    ángulo entre la cámara y la fachada (sale al enderezar). Junto a cada puerta, el canto del zócalo y la
+    jamba de la pared de encima deberían estar en la misma vertical: lo que se desplazan da el vuelo.
+    Devuelve (vuelo en metros o None, número de medidas)."""
+    if not giro or giro < 12 or not alto_z: return None, 0
+    a = np.asarray(img.convert('RGB')); h, w = a.shape[:2]
+    g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gx = np.abs(cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3))
+    m2f = lambda m: int(round((1 - np.interp(m, [p[1] for p in z['v']], [p[0] for p in z['v']])) * (h - 1)))
+    l = z['filas']['lineas']; px_m = (l[0] - l[-1]) / z['hf']
+    zoc = (m2f(alto_z * .85), m2f(.08)); enc = (m2f(alto_z + 1.0), m2f(alto_z + .25))
+    if zoc[1] - zoc[0] < 3 or enc[1] - enc[0] < 3: return None, 0
+    win = int(.3 * px_m); medidas = []
+    for e in elems:
+        if e['tipo'] != 'hueco' or e['y0'] > .3: continue          # huecos que bajan hasta el suelo (cortan el zócalo)
+        for xb in (e['u0'] * w, e['u1'] * w):
+            x0, x1 = int(max(0, xb - win)), int(min(w, xb + win))
+            if x1 - x0 < 6: continue
+            pz = gx[zoc[0]:zoc[1], x0:x1].mean(0); pe = gx[enc[0]:enc[1], x0:x1].mean(0)
+            if pz.max() < 25 or pe.max() < 25: continue                # sin canto claro
+            dx = (int(np.argmax(pz)) - int(np.argmax(pe))) / px_m      # metros en el plano de la pared
+            medidas.append(abs(dx) / math.tan(math.radians(giro)))
+    if len(medidas) < 2: return None, len(medidas)
+    v = float(np.median(medidas))
+    return (round(min(v, .15), 3) if v >= .01 else 0.0), len(medidas)
+
+
+def zocalo_saliente(img, z, alto_z, libre=None):
+    """¿Sobresale el zócalo? Si sobresale, en su borde de arriba hay un canto: una línea fina más clara (le da
+    el sol por encima) o más oscura (su sombra sobre el zócalo) que la pared de encima y el zócalo de debajo.
+    Un zócalo pintado a ras pasa de un color al otro sin esa línea. Devuelve (sobresale, contraste)."""
+    a = np.asarray(img.convert('RGB')).astype(np.float32); h, w = a.shape[:2]
+    g = a.mean(2)
+    if libre is not None: g = g[:, libre]
+    y = int(round((1 - np.interp(alto_z, [p[1] for p in z['v']], [p[0] for p in z['v']])) * (h - 1)))
+    l = z['filas']['lineas']; px_m = (l[0] - l[-1]) / z['hf']
+    k = max(3, int(.06 * px_m))
+    if y - 3 * k < 0 or y + 3 * k >= h: return False, 0.0
+    perfil = np.median(g[y - 3 * k:y + 3 * k], axis=1)
+    centro = perfil[2 * k:4 * k]; arriba = perfil[:2 * k].mean(); abajo = perfil[4 * k:].mean()
+    canto = max(centro.max() - max(arriba, abajo), min(arriba, abajo) - centro.min())
+    return bool(canto > 12), float(canto)
+
+
+def zocalo_3d(piezas_u, alto, vuelo, color, segs, base, veces, normal_de):
+    """Zócalo que sobresale: su cara de arriba (el canto) y sus extremos, a lo largo de la fachada salvo en
+    las puertas. La cara de delante sigue siendo la foto (para no perder su textura)."""
+    largos = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs]; total = sum(largos)
+    ey = np.array([0., 1., 0.]); out = []
+    col = list(color) + [255]; tope = [min(255, int(c * 1.12)) for c in color] + [255]
+    acc = 0
+    for (a, b), L in zip(segs, largos):
+        eu = np.array([b[0] - a[0], 0, b[1] - a[1]]) / L; nx, nz = normal_de(a, b); en = np.array([nx, 0, nz])
+        p0 = np.array([a[0], base, a[1]])
+        # tramos de este segmento sin puertas
+        cortes = [(0.0, L)]
+        for r in range(veces):
+            for u0, u1 in piezas_u:
+                s0 = (r + u0) / veces * total - acc; s1 = (r + u1) / veces * total - acc
+                nuevos = []
+                for c0, c1 in cortes:
+                    if s1 <= c0 or s0 >= c1: nuevos.append((c0, c1)); continue
+                    if s0 > c0: nuevos.append((c0, s0))
+                    if s1 < c1: nuevos.append((s1, c1))
+                cortes = nuevos
+        for c0, c1 in cortes:
+            if c1 - c0 < .15: continue
+            out.append(caja(p0 + eu * c0 + ey * (alto - .03), eu, en, ey, c1 - c0, vuelo, .03, tope))   # canto de arriba
+            for sx in (c0, c1 - .02):
+                out.append(caja(p0 + eu * sx, eu, en, ey, .02, vuelo, alto - .03, col))           # extremos
+        acc += L
+    return out

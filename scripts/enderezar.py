@@ -103,11 +103,16 @@ def tramos_bool(on):
     return out
 
 
-def enderezar(ruta, ancho_salida=768, area_min=.4):
+def enderezar(ruta, ancho_salida=768, area_min=.4, rango=None):
+    """rango=(x0, x1): usar solo las líneas de esa franja de la foto (fracciones del ancho), para enderezar
+    por separado cada fachada de una foto de esquina."""
     im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
     a = np.asarray(im); h, w = a.shape[:2]
     gris = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
     s = segmentos(gris)
+    if rango:
+        mx = (s[:, 0] + s[:, 2]) / 2 / w
+        s = s[(mx >= rango[0]) & (mx <= rango[1])]
     ang = np.degrees(np.arctan2(s[:, 3] - s[:, 1], s[:, 2] - s[:, 0])) % 180
     vert = s[np.abs(ang - 90) < 20]; hor = s[np.abs(ang - 90) > 25]
 
@@ -175,7 +180,7 @@ def enderezar(ruta, ancho_salida=768, area_min=.4):
         out = out[y0:y1, x0:x1]
         img = Image.fromarray(out)
         p, z = colores(img)
-        return {'img': img, 'aspecto': img.width / img.height, 'pared': p, 'zocalo': z, 'ok': True,
+        return {'img': img, 'aspecto': img.width / img.height, 'pared': p, 'zocalo': z, 'ok': True, 'giro': float(giro),
                 'motivo': f'giro {giro:.0f}°, focal {f / w:.2f}·ancho'}
 
     motivo = 'pocas horizontales'
@@ -184,7 +189,7 @@ def enderezar(ruta, ancho_salida=768, area_min=.4):
         if isinstance(r, dict): return r
         motivo = r
         if 'se sale' in r and area_min > .15:   # foto muy de lado: vale un recorte más pequeño, pero de frente
-            r2 = enderezar(ruta, ancho_salida, .15)
+            r2 = enderezar(ruta, ancho_salida, .15, rango)
             if r2['ok'] and not r2.get('parcial'):
                 r2['motivo'] = 'recorte pequeño; ' + r2['motivo']; return r2
     # plan B: enderezar solo las verticales (lo que más se nota) y dejar las horizontales como en la foto
@@ -239,3 +244,42 @@ if __name__ == '__main__':
     hoja = Image.new('RGB', (cols * filas[0].width, rows * filas[0].height), 'white')
     for i, f in enumerate(filas): hoja.paste(f, ((i % cols) * f.width, (i // cols) * f.height))
     hoja.save(sys.argv[2], quality=80)
+
+
+def esquina(ruta):
+    """¿Salen en la foto dos fachadas de una esquina? Busca un segundo punto de fuga horizontal con las
+    líneas que no explica el primero y la columna de la foto que mejor separa las líneas de uno y otro
+    (la arista de la esquina). Devuelve None o {'x': columna en la foto original, 'izq': vp, 'der': vp,
+    'peso': reparto}: 'izq' es el punto de fuga de la fachada que sale a la izquierda de la arista."""
+    im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
+    a = np.asarray(im); h, w = a.shape[:2]
+    s = segmentos(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY))
+    ang = np.degrees(np.arctan2(s[:, 3] - s[:, 1], s[:, 2] - s[:, 0])) % 180
+    hor = s[np.abs(ang - 90) > 25]
+    if len(hor) < 12: return None
+    v1, m1 = ransac_fuga(hor)
+    if v1 is None: return None
+    resto = hor[~m1]
+    v2, m2 = ransac_fuga(resto)
+    if v2 is None or m2.sum() < 5: return None
+    lon = lambda q: np.hypot(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+    p1, p2 = lon(hor[m1]).sum(), lon(resto[m2]).sum()
+    if p2 < .25 * p1: return None                  # la segunda fachada apenas sale
+    # los dos puntos de fuga tienen que estar a lados distintos (fachadas que se ven en direcciones opuestas)
+    def lado(v):
+        if abs(v[2]) < 1e-9: return np.sign(v[0])
+        return np.sign(v[0] / v[2] - w / 2)
+    if lado(v1) == lado(v2): return None
+    x1 = (hor[m1][:, 0] + hor[m1][:, 2]) / 2; x2 = (resto[m2][:, 0] + resto[m2][:, 2]) / 2
+    l1, l2 = lon(hor[m1]), lon(resto[m2])
+    # la columna que deja más longitud de líneas de cada fachada en su lado
+    mejor, xc = -1, None
+    for x in np.linspace(w * .1, w * .9, 81):
+        for izq, der in ((x1, x2), (x2, x1)):
+            li, ld = (l1, l2) if izq is x1 else (l2, l1)
+            sc = li[izq < x].sum() + ld[der >= x].sum()
+            if sc > mejor: mejor, xc, orden = sc, x, (izq is x1)
+    if mejor < .8 * (p1 + p2): return None          # no hay una arista que las separe bien
+    vi, vd = (v1, v2) if orden else (v2, v1)
+    escala = Image.open(ruta).size[0] / w
+    return {'x': float(xc * escala), 'x_rel': float(xc / w), 'izq': vi, 'der': vd, 'peso': [float(p1), float(p2)]}
