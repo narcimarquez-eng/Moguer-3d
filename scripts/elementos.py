@@ -35,6 +35,14 @@ def detectar(img, z, plantas):
     fachada = np.arange(h)[:, None] >= tope[None, :]
     pared = np.percentile(gris[fachada], 70) if fachada.any() else 200
     oscuro = (cv2.blur(gris, (3, 3)) < pared * .55) & fachada
+    # persianas y contraventanas: no son oscuras, pero tienen otro color que la cal o un rayado de lamas
+    lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB).astype(np.float32)
+    claros = fachada & (gris > np.percentile(gris[fachada], 55)) if fachada.any() else fachada
+    ref_lab = np.median(lab[claros], axis=0) if claros.any() else np.array([235, 128, 128], np.float32)
+    dist = np.linalg.norm(cv2.blur(lab, (5, 5)) - ref_lab, axis=2)
+    gy_ = np.abs(cv2.Sobel(gris, cv2.CV_32F, 0, 1, ksize=3)); gx_ = np.abs(cv2.Sobel(gris, cv2.CV_32F, 1, 0, ksize=3))
+    lamas = cv2.blur(((gy_ > 10) & (gx_ < 10)).astype(np.float32), (9, 9))
+    persiana = ((dist > 30) | (lamas > .28)) & fachada & ~oscuro
     m = fila_a_metros(z, h)
     px_m = (lineas[0] - lineas[-1]) / max(1e-6, z['hf'])   # píxeles por metro (en vertical)
     escala_u = 1 / w
@@ -113,6 +121,41 @@ def detectar(img, z, plantas):
             if 1.2 < alto_m < 3.0:
                 elems.append({'tipo': 'hueco', 'clase': 'balconera', 'u0': (x0 + c0) * escala_u, 'u1': (x0 + c1) * escala_u,
                               'y0': round(bb['y'], 2), 'y1': round(m(arriba), 2)})
+
+    huecos_px = []
+    def ya_hay(u0, u1, y0, y1):
+        for e in elems:
+            if e['tipo'] != 'hueco': continue
+            if min(u1, e['u1']) - max(u0, e['u0']) > .3 * (u1 - u0) and min(y1, e['y1']) - max(y0, e['y0']) > .3 * (y1 - y0): return True
+        return False
+
+    # --- ventanas de las plantas altas con la persiana o la contraventana cerrada
+    for k in range(1, len(lineas) - 1):
+        pb0, pb1 = lineas[k + 1], lineas[k]
+        mask = np.zeros(oscuro.shape, np.uint8); mask[pb0:pb1] = persiana[pb0:pb1]
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 7), np.uint8))
+        n, _, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        for i in range(1, n):
+            x, yy, ww, hh, area = st[i]
+            wm, hm = ww / px_m, hh / px_m
+            if not (.5 < wm < 2.2 and .9 < hm < 2.6) or hh < ww * .9 or area / (ww * hh) < .6: continue
+            u0, u1, y0m, y1m = x * escala_u, (x + ww) * escala_u, round(m(yy + hh), 2), round(m(yy), 2)
+            if ya_hay(u0, u1, y0m, y1m): continue
+            bal = next((bb for bb in balcones if bb['u0'] <= (u0 + u1) / 2 <= bb['u1'] and abs(y0m - bb['y']) < .6), None)
+            elems.append({'tipo': 'hueco', 'clase': 'balconera' if bal else 'ventana', 'persiana': True,
+                          'u0': u0, 'u1': u1, 'y0': round(bal['y'], 2) if bal else y0m, 'y1': y1m})
+
+    # --- todo balcón tiene su puerta: si no se ha visto (persiana bajada), una del ancho del balcón
+    for bb in balcones:
+        if any(e['tipo'] == 'hueco' and e['clase'] == 'balconera' and bb['u0'] <= (e['u0'] + e['u1']) / 2 <= bb['u1'] for e in elems):
+            continue
+        ancho_u = bb['u1'] - bb['u0']; ancho_m = ancho_u * w / px_m
+        if ancho_m > 3.2: continue                      # balcón corrido: sus puertas no se pueden adivinar
+        hueco_u = min(ancho_u * .7, 1.1 * px_m / w)
+        c = (bb['u0'] + bb['u1']) / 2
+        elems.append({'tipo': 'hueco', 'clase': 'balconera', 'supuesta': True, 'u0': c - hueco_u / 2, 'u1': c + hueco_u / 2,
+                      'y0': round(bb['y'], 2), 'y1': round(min(bb['y'] + 2.2, z['hf'] - .4), 2)})
 
     # --- cornisa, con el color de la foto en esa franja
     yc = int(cornisa)

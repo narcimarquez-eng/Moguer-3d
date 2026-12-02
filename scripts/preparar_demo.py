@@ -144,10 +144,10 @@ col = malla.visual.vertex_colors.astype(float)
 col[:, :3] = ((col[:, :3] / 255) ** 2.2) * 255
 malla.visual.vertex_colors = col.round().astype(np.uint8)
 malla.export(os.path.join(OUT, 'elementos.glb'))            # para Godot, Unity, Blender...
-# la misma malla como glTF en un solo JSON (con el búfer dentro), que es lo que carga la página
-from trimesh.exchange.gltf import export_gltf
-g = export_gltf(trimesh.Scene(malla), embed_buffers=True)
-open(os.path.join(OUT, 'elementos.gltf.json'), 'wb').write(g['model.gltf'])
+# el mismo GLB en base64 dentro de un JSON, que es lo que carga la página (el visor de Claude no sirve .glb)
+import base64
+json.dump({'glb': base64.b64encode(open(os.path.join(OUT, 'elementos.glb'), 'rb').read()).decode()},
+          open(os.path.join(OUT, 'elementos.glb.json'), 'w'))
 print('elementos:', cuenta, '·', len(malla.faces), 'triángulos')
 Image.open(os.path.join(DAT, 'orto_demo.jpg')).save(os.path.join(OUT, 'orto.jpg'), quality=85)
 print(len(casas), 'partes de casa,', n_fach, 'con foto; rejilla', nx, 'x', ny)

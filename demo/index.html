@@ -28,6 +28,10 @@
   <div id="ayuda"></div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script>
+  addEventListener('error', e => { const c = document.getElementById('carga'); if (c) c.textContent = 'Error: ' + e.message; });
+  addEventListener('unhandledrejection', e => { const c = document.getElementById('carga'); if (c) c.textContent = 'Error: ' + (e.reason && e.reason.message || e.reason); });
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -60,7 +64,8 @@ sol.shadow.bias = -0.0005;
 scene.add(sol, sol.target);
 
 const carga = new THREE.TextureLoader();
-const tex = url => new Promise(r => carga.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); r(t); }));
+const tex = url => new Promise(r => carga.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); r(t); },
+  undefined, () => { console.warn('no carga', url); r(null); }));
 
 // ---------- relieve
 const { nx, ny, paso, z } = esc.mdt;
@@ -221,14 +226,20 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
 // ---------- balcones, rejas, cornisas e impostas (generados en Python: scripts/elementos.py)
 const elementos = [];
 {
-  const glb = await new GLTFLoader().loadAsync('elementos.gltf.json');
-  glb.scene.traverse(o => {
+  // el GLB va en base64 dentro de un JSON y se lee aquí mismo: el visor de Claude no deja pedir direcciones data:
+  let glb = null;
+  try {
+    const { glb: b64 } = await (await fetch('elementos.glb.json')).json();
+    const bin = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0)).buffer;
+    glb = await new GLTFLoader().parseAsync(bin, '');
+  } catch (e) { console.warn('sin balcones:', e); }
+  if (glb) glb.scene.traverse(o => {
     if (!o.isMesh) return;
     o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     o.castShadow = o.receiveShadow = true;
     elementos.push(o);
   });
-  scene.add(glb.scene);
+  if (glb) scene.add(glb.scene);
 }
 
 // ---------- cámara: vuelo (órbita) y a pie
