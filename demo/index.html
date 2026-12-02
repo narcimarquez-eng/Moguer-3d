@@ -11,6 +11,8 @@
   #panel h1{font-size:15px;margin:0 0 6px}
   #panel button{margin:4px 4px 0 0;padding:6px 10px;border:0;border-radius:6px;background:#e9b44c;color:#222;font-weight:600;cursor:pointer}
   #panel button.off{background:#cfd6df}
+  #panel .zona{display:block;margin:2px 0 4px}
+  #panel select{max-width:100%;padding:5px;border-radius:6px;font-size:13px}
   #ayuda{margin-top:6px;opacity:.85;line-height:1.35}
   #ed{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:#f6f3ec;color:#1d2230;box-shadow:-4px 0 18px rgba(0,0,0,.25);overflow:auto;font-size:14px;display:none;z-index:5}
   #ed.abierto{display:block}
@@ -65,7 +67,8 @@
 </aside>
 <div id="carga">Cargando Moguer…</div>
 <div id="panel">
-  <h1>Moguer 3D · calle Andalucía</h1>
+  <h1 id="titulo">Moguer 3D</h1>
+  <label class="zona">Zona: <select id="bZona" aria-label="Zona del pueblo"></select></label>
   <div>
     <button id="bVista">A pie</button>
     <button id="bFotos">Fotos: sí</button>
@@ -89,7 +92,14 @@ const AYUDA = {
   pie: 'Flechas o WASD para andar, arrastra para mirar. En el móvil: arrastra para mirar y mantén pulsado con dos dedos para avanzar.'
 };
 const $ = s => document.querySelector(s);
-const esc = await (await fetch('escena.json')).json();
+// zona del pueblo: la del enlace (#z5-7) o la del centro; cada zona es una carpeta zonas/<id>/
+const ZONAS = await (await fetch('zonas.json')).json();
+const ZID = (location.hash || '').slice(1) || 'z5-7';
+const ZONA = ZONAS.find(z => z.id === ZID) || ZONAS[0];
+const BASE = `zonas/${ZONA.id}/`;
+const esc = await (await fetch(BASE + 'escena.json')).json();
+document.title = `Moguer 3D · ${ZONA.calle}`;
+addEventListener('hashchange', () => location.reload());
 
 // ---------- escena
 const canvas = $('#c');
@@ -125,7 +135,7 @@ function cota(x, zz) {
   const a = z[j * nx + i] * (1 - tx) + z[j * nx + i + 1] * tx, b = z[(j + 1) * nx + i] * (1 - tx) + z[(j + 1) * nx + i + 1] * tx;
   return a * (1 - ty) + b * ty;
 }
-const orto = await tex('orto.jpg');
+const orto = await tex(BASE + 'orto.jpg');
 {
   const g = new THREE.PlaneGeometry(cx1 - cx0 - paso, cz1 - cz0 - paso, nx - 1, ny - 1);
   g.rotateX(-Math.PI / 2);
@@ -149,13 +159,15 @@ function interp(x, xs, ys) {
 }
 // ---------- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía y adoquín en las demás
 {
-  const suelos = await (await fetch('suelos.json')).json();
-  const tA = await tex('suelo_andalucia.jpg'), tB = await tex('suelo_adoquin.jpg');
+  const suelos = await (await fetch(BASE + 'suelos.json')).json();
+  const tA = await tex('suelo_andalucia.jpg'), tB = await tex('suelo_adoquin.jpg'), tC = await tex('suelo_asfalto.jpg');
+  if (tC) { tC.wrapS = tC.wrapT = THREE.RepeatWrapping; }
   if (tA) { tA.wrapS = THREE.RepeatWrapping; tA.wrapT = THREE.ClampToEdgeWrapping; }
   if (tB) { tB.wrapS = tB.wrapT = THREE.RepeatWrapping; }
   const mat = {
     andalucia: new THREE.MeshLambertMaterial({ map: tA, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     adoquin: new THREE.MeshLambertMaterial({ map: tB, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    asfalto: new THREE.MeshLambertMaterial({ map: tC, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }),
   };
   for (const s of suelos) {
     const g = new THREE.BufferGeometry();
@@ -291,7 +303,7 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
   g.computeVertexNormals();
-  const t = await tex(`fotos/${ref}.webp`);
+  const t = await tex(`${BASE}fotos/${ref}.webp`);
   t.wrapS = THREE.RepeatWrapping;
   // el cielo de la foto es transparente: el muro acaba con la silueta real de la casa
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, alphaTest: 0.5 }));
@@ -300,7 +312,7 @@ await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   m.userData.foto = m.material;
   // fachada borrosa: la textura es la arreglada en Python; la foto original, para comparar
   if (esc.fotos[ref] && esc.fotos[ref].arreglada) {
-    const t0 = await tex(`fotos/${ref}.foto.webp`);
+    const t0 = await tex(`${BASE}fotos/${ref}.foto.webp`);
     m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
     if (t0) t0.wrapS = THREE.RepeatWrapping;
   }
@@ -315,8 +327,9 @@ const elementos = [];
   // el GLB va en base64 dentro de un JSON y se lee aquí mismo: el visor de Claude no deja pedir direcciones data:
   let glb = null;
   try {
-    const { glb: b64 } = await (await fetch('elementos.glb.json')).json();
-    const bin = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0)).buffer;
+    const j = await (await fetch(BASE + 'elementos.glb.json')).json();
+    let bin = Uint8Array.from(atob(j.gz || j.glb), ch => ch.charCodeAt(0)).buffer;
+    if (j.gz) bin = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     glb = await new GLTFLoader().parseAsync(bin, '');
   } catch (e) { console.warn('sin balcones:', e); }
   if (glb) glb.scene.traverse(o => {
@@ -329,7 +342,10 @@ const elementos = [];
 }
 
 // ---------- cámara: vuelo (órbita) y a pie
-const calle = esc.calles.find(c => c.nombre === 'Calle Andalucía');
+// la cámara empieza en la calle que da nombre a la zona (o la más larga)
+const largo = c => c.p.reduce((s, p, i) => i ? s + Math.hypot(p[0] - c.p[i - 1][0], p[1] - c.p[i - 1][1]) : 0, 0);
+const calle = esc.calles.filter(c => c.nombre === ZONA.calle).sort((a, b) => largo(b) - largo(a))[0]
+  || esc.calles.filter(c => c.ancho).sort((a, b) => largo(b) - largo(a))[0];
 const medio = calle.p[Math.floor(calle.p.length / 2)];
 let modo = 'vuelo';
 const orb = { t: new THREE.Vector3(medio[0], cota(medio[0], medio[1]), medio[1]), dist: 140, yaw: 0.6, pitch: 0.55 };
@@ -395,6 +411,11 @@ $('#bElem').onclick = () => {
   conElem = !conElem; $('#bElem').textContent = `Balcones: ${conElem ? 'sí' : 'no'}`; $('#bElem').classList.toggle('off', !conElem);
   for (const m of elementos) m.visible = conElem;
 };
+// menú de zonas
+for (const z of ZONAS) { const o = document.createElement('option'); o.value = z.id; o.textContent = `${z.calle} (${z.fachadas} fachadas)`; $('#bZona').appendChild(o); }
+$('#bZona').value = ZONA.id;
+$('#bZona').onchange = () => { location.hash = $('#bZona').value; };
+$('#titulo').textContent = `Moguer 3D · ${ZONA.calle}`;
 ponModo('vuelo');
 // para capturas: ?cam=x,z,yaw,pitch[,alt] pone la vista a pie
 const qs = new URLSearchParams(location.search);
@@ -464,7 +485,7 @@ function abrir(ci, claveTocada) {
     ed.V = info.v;
     ed.elementos = guardada && guardada.elementos ? guardada.elementos.map(e => ({ ...e })) : detectados(info);
     $('#edImg').onload = () => dibujar();
-    $('#edImg').src = `fotos/${clave}.webp`;
+    $('#edImg').src = `${BASE}fotos/${clave}.webp`;
   }
   $('#edNota').value = ed.nota;
   ed.modo = guardada ? guardada.modo || '' : '';
@@ -576,7 +597,7 @@ function miniaturas() {
   if (!lista.length) { caja.textContent = 'No hay fotos descargadas cerca de esta casa.'; }
   for (const [k, d] of lista) {
     const f = document.createElement('figure'), im = document.createElement('img'), cap = document.createElement('figcaption');
-    im.src = `fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de ${k}`; im.loading = 'lazy';
+    im.src = `${BASE}fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de ${k}`; im.loading = 'lazy';
     cap.textContent = k === sel.ref ? 'la suya' : `${k.slice(0, 7)} · ${d.toFixed(0)} m`;
     f.append(im, cap); f.dataset.ref = k; f.onclick = () => verGrande(k, d); caja.appendChild(f);
   }
@@ -588,7 +609,7 @@ let vista = null;
 function verGrande(k, d) {
   vista = k;
   document.querySelectorAll('#edMinis figure').forEach(f => f.classList.toggle('sel', f.dataset.ref === k));
-  const im = document.createElement('img'); im.src = `fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de la parcela ${k}`;
+  const im = document.createElement('img'); im.src = `${BASE}fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de la parcela ${k}`;
   const p = document.createElement('div'); p.className = 'dato'; p.textContent = k === sel.ref ? `Foto original de esta parcela (${k})` : `Parcela ${k}, a ${d.toFixed(0)} m`;
   $('#edGrande').replaceChildren(im, p);
   $('#edUsar').disabled = false;

@@ -1,0 +1,211 @@
+[
+{
+"id": "z3-9",
+"bbox": [
+690947,
+4128000,
+691247,
+4128300
+],
+"fachadas": 39,
+"calle": "Calle Santa Fé"
+},
+{
+"id": "z4-9",
+"bbox": [
+691247,
+4128000,
+691547,
+4128300
+],
+"fachadas": 147,
+"calle": "Calle Graciosa"
+},
+{
+"id": "z5-9",
+"bbox": [
+691547,
+4128000,
+691847,
+4128300
+],
+"fachadas": 306,
+"calle": "Calle Molinos"
+},
+{
+"id": "z6-9",
+"bbox": [
+691847,
+4128000,
+692147,
+4128300
+],
+"fachadas": 129,
+"calle": "Calle Nuestro Padre Jesús Nazareno"
+},
+{
+"id": "z2-8",
+"bbox": [
+690647,
+4127700,
+690947,
+4128000
+],
+"fachadas": 39,
+"calle": "Barriada Tres Carabelas"
+},
+{
+"id": "z3-8",
+"bbox": [
+690947,
+4127700,
+691247,
+4128000
+],
+"fachadas": 250,
+"calle": "Calle Ribera"
+},
+{
+"id": "z4-8",
+"bbox": [
+691247,
+4127700,
+691547,
+4128000
+],
+"fachadas": 250,
+"calle": "Calle Zenobia Camprubí"
+},
+{
+"id": "z5-8",
+"bbox": [
+691547,
+4127700,
+691847,
+4128000
+],
+"fachadas": 260,
+"calle": "Calle Santa Ángela de la Cruz"
+},
+{
+"id": "z6-8",
+"bbox": [
+691847,
+4127700,
+692147,
+4128000
+],
+"fachadas": 276,
+"calle": "Calle San José"
+},
+{
+"id": "z3-7",
+"bbox": [
+690947,
+4127400,
+691247,
+4127700
+],
+"fachadas": 46,
+"calle": "Avenida de España"
+},
+{
+"id": "z4-7",
+"bbox": [
+691247,
+4127400,
+691547,
+4127700
+],
+"fachadas": 274,
+"calle": "Calle Río"
+},
+{
+"id": "z5-7",
+"bbox": [
+691547,
+4127400,
+691847,
+4127700
+],
+"fachadas": 368,
+"calle": "Calle Mercado"
+},
+{
+"id": "z6-7",
+"bbox": [
+691847,
+4127400,
+692147,
+4127700
+],
+"fachadas": 428,
+"calle": "Calle Picos"
+},
+{
+"id": "z7-7",
+"bbox": [
+692147,
+4127400,
+692447,
+4127700
+],
+"fachadas": 215,
+"calle": "Calle Eulalia Ruiz de Clavijo"
+},
+{
+"id": "z4-6",
+"bbox": [
+691247,
+4127100,
+691547,
+4127400
+],
+"fachadas": 176,
+"calle": "Calle Niebla"
+},
+{
+"id": "z5-6",
+"bbox": [
+691547,
+4127100,
+691847,
+4127400
+],
+"fachadas": 317,
+"calle": "Calle Angustias"
+},
+{
+"id": "z6-6",
+"bbox": [
+691847,
+4127100,
+692147,
+4127400
+],
+"fachadas": 403,
+"calle": "Calle Fuentes"
+},
+{
+"id": "z7-6",
+"bbox": [
+692147,
+4127100,
+692447,
+4127400
+],
+"fachadas": 68,
+"calle": "Calle Aracena"
+},
+{
+"id": "z6-5",
+"bbox": [
+691847,
+4126800,
+692147,
+4127100
+],
+"fachadas": 65,
+"calle": "Calle Almirante"
+}
+]

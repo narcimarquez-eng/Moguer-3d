@@ -97,7 +97,7 @@ def anchos(linea, casas_poly, paso=4.0, maximo=12.0):
     return round(min(14, max(3, a + b)), 2), round((a - b) / 2, 2)
 
 
-def cinta(puntos_utm, ancho, off, cota, CX, CY, modo, paso=1.5):
+def cinta(puntos_utm, ancho, off, cota, CX, CY, modo, paso=1.5, inicio=0.0):
     """Malla de la calle: una cinta a lo largo de la línea de OpenStreetMap, movida off metros a la izquierda,
     de ancho metros, siguiendo el relieve (cota). Devuelve pos (x, y, z locales), uv e índices.
     modo 'andalucia': u en rombos (se repite), v de 0 a 1 a lo ancho; 'adoquin': u y v en tramos de 2 m."""
@@ -113,11 +113,29 @@ def cinta(puntos_utm, ancho, off, cota, CX, CY, modo, paso=1.5):
         for v in vs:
             E, N = p.x + nx * (off + v), p.y + ny * (off + v)
             pos += [round(E - CX, 3), round(cota(E, N) + .03, 3), round(-(N - CY), 3)]
-            if modo == 'andalucia': uv += [(s - FASE) / PERIODO + .5, (v + ancho / 2) / ancho]
-            else: uv += [s / 2.0, (v + ancho / 2) / 2.0]
+            if modo == 'andalucia': uv += [(s + inicio - FASE) / PERIODO + .5, (v + ancho / 2) / ancho]
+            else: uv += [(s + inicio) / 2.0, (v + ancho / 2) / 2.0]
         if i:
             k = len(vs)
             for j in range(k - 1):
                 a0, a1, b0, b1 = (i - 1) * k + j, (i - 1) * k + j + 1, i * k + j, i * k + j + 1
                 idx += [a0, b0, a1, a1, b0, b1]
     return {'modo': modo, 'pos': pos, 'uv': [round(x, 4) for x in uv], 'idx': idx}
+
+
+def textura_asfalto(semilla=7):
+    """2 × 2 m de asfalto: gris oscuro con grano de árido y algo de manchas."""
+    rng = np.random.default_rng(semilla)
+    T = 2 * PX
+    img = np.full((T, T, 3), 78, np.float32) + (_ruido(T, T, 0, 9, rng) + _ruido(T, T, 12, 6, rng))[..., None]
+    arido = rng.random((T, T)) > .985
+    img[arido] += 35
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+
+
+if __name__ == '__main__':
+    import os, sys
+    dest = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'demo')
+    textura_andalucia(8.07).save(os.path.join(dest, 'suelo_andalucia.jpg'), quality=85)
+    textura_adoquin().save(os.path.join(dest, 'suelo_adoquin.jpg'), quality=85)
+    textura_asfalto().save(os.path.join(dest, 'suelo_asfalto.jpg'), quality=85)

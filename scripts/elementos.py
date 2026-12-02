@@ -241,6 +241,15 @@ def perfil(p0, eu, en, ey, largo, pts, color):
     return m
 
 
+def placa(p0, ea, eb, la, lb, color):
+    """Rectángulo plano (2 triángulos) de la·ea por lb·eb: barrotes finos, que de frente se ven igual que una
+    caja y pesan seis veces menos."""
+    V = np.array([p0, p0 + ea * la, p0 + ea * la + eb * lb, p0 + eb * lb])
+    m = trimesh.Trimesh(vertices=V, faces=np.array([[0, 1, 2], [0, 2, 3]]), process=False)
+    m.visual.vertex_colors = np.tile(color, (4, 1))
+    return m
+
+
 def barandilla(p0, eu, en, ey, largo, vuelo, alto=1.0):
     """Barandilla de hierro de un balcón: pasamanos, barra baja y barrotes cada 12 cm, con laterales."""
     piezas = []
@@ -249,12 +258,12 @@ def barandilla(p0, eu, en, ey, largo, vuelo, alto=1.0):
     piezas.append(caja(frente + ey * (alto - .04), eu, en, ey, largo, .05, .04, HIERRO))
     piezas.append(caja(frente + ey * .08, eu, en, ey, largo, .03, .03, HIERRO))
     for s in np.arange(.05, largo - .02, .12):
-        piezas.append(caja(frente + eu * s, eu, en, ey, g, g, alto - .04, HIERRO))
+        piezas.append(placa(frente + eu * s, eu, ey, g, alto - .04, HIERRO))
     for lado in (0, largo - .04):            # laterales
         base = p0 + eu * lado
         piezas.append(caja(base + ey * (alto - .04), eu, en, ey, .04, vuelo, .04, HIERRO))
         for d in np.arange(.08, vuelo - .04, .12):
-            piezas.append(caja(base + en * d, eu, en, ey, g, g, alto - .04, HIERRO))
+            piezas.append(placa(base + en * d, en, ey, g, alto - .04, HIERRO))
     return piezas
 
 
@@ -264,9 +273,9 @@ def reja(p0, eu, en, ey, largo, alto, vuelo=.14):
     g = .022
     f = p0 + en * vuelo
     for s in np.arange(0, largo + 1e-6, .11):
-        piezas.append(caja(f + eu * min(s, largo - g), eu, en, ey, g, g, alto, HIERRO))
+        piezas.append(placa(f + eu * min(s, largo - g), eu, ey, g, alto, HIERRO))
     for t in np.linspace(0, alto - g, max(3, int(alto / .35) + 1)):
-        piezas.append(caja(f + ey * t, eu, en, ey, largo, g, g, HIERRO))
+        piezas.append(placa(f + ey * t, eu, ey, largo, g, HIERRO))
     for lado in (0, largo - g):
         piezas.append(caja(p0 + eu * lado, eu, en, ey, g, vuelo, g, HIERRO))
         piezas.append(caja(p0 + eu * lado + ey * (alto - g), eu, en, ey, g, vuelo, g, HIERRO))
