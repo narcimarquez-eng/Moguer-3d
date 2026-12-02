@@ -191,7 +191,9 @@ for (const [ci, c] of esc.casas.entries()) {
   // altura de la casa le corresponde un ancho parecido al de la fachada, se ajusta; si la fachada es
   // mucho más larga, la foto se repite en vez de estirarse.
   if (c.f && c.foto) {
-    const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = largos.reduce((s, v) => s + v, 0);
+    // una parcela puede dar a la calle con varias partes: la fachada es la suma de todas (c.ft) y esta parte
+    // empieza c.fo metros dentro de ella
+    const largos = c.f.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), total = c.ft || largos.reduce((s, v) => s + v, 0);
     const V = info.v || [[0, 0], [1, c.h]];   // [v de la textura, metros sobre el suelo]: suelo, forjados, cornisa, pretil
     const anchoFoto = info && info.asp ? info.asp * V[V.length - 1][1] : total;
     const veces = info.veces || (total / anchoFoto >= 1.5 ? Math.round(total / anchoFoto) : 1);
@@ -203,7 +205,7 @@ for (const [ci, c] of esc.casas.entries()) {
     for (const h of info.huecos || []) for (let r = 0; r < veces; r++)
       huecos.push({ s0: (r + h.u0) / veces * total, s1: (r + h.u1) / veces * total, y0: h.y0, y1: Math.min(h.y1, ytop), clase: h.clase });
     const sombraHueco = blanco.clone().multiplyScalar(0.62).toArray();
-    let S0 = 0;
+    let S0 = c.fo || 0;
     c.f.forEach(([a, b], i) => {
       const L = largos[i], eu = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = c.fn ? c.fn[i] : [0, 0];
       const pt = (s, m, d = 0) => [a[0] + eu[0] * s - n[0] * d, c.b + m, a[1] + eu[1] * s - n[1] * d];

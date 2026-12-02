@@ -95,7 +95,15 @@ def recorte_simple(im):
     return im.crop((c0, top, c1, int(a.shape[0] * .9)))
 
 
-def enderezar(ruta, ancho_salida=768):
+def tramos_bool(on):
+    out, x0 = [], None
+    for x, v in enumerate(list(on) + [False]):
+        if v and x0 is None: x0 = x
+        if not v and x0 is not None: out.append((x0, x)); x0 = None
+    return out
+
+
+def enderezar(ruta, ancho_salida=768, area_min=.4):
     im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
     a = np.asarray(im); h, w = a.shape[:2]
     gris = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
@@ -110,64 +118,107 @@ def enderezar(ruta, ancho_salida=768):
     vv, mv = ransac_fuga(vert)
     vh, mh = ransac_fuga(hor)
     if vv is None or mv.sum() < 4: return falla('pocas verticales')
-    if vh is None or mh.sum() < 5: return falla('pocas horizontales')
-    c = np.array([w / 2, h / 2])
 
-    def ki(f): return np.linalg.inv(np.array([[f, 0, c[0]], [0, f, c[1]], [0, 0, 1]]))
-    f = None
-    if abs(vv[2]) > 1e-9 and abs(vh[2]) > 1e-9:
-        f2 = -np.dot(vv[:2] / vv[2] - c, vh[:2] / vh[2] - c)
-        if f2 > 0 and 0.5 * w < math.sqrt(f2) < 2.5 * w: f = math.sqrt(f2)
-    if f is None: f = 0.9 * max(w, h)
-    Ki = ki(f); K = np.linalg.inv(Ki)
-    r2 = Ki @ vv; r2 /= np.linalg.norm(r2)
-    if r2[1] < 0: r2 = -r2                       # hacia abajo en la imagen
-    r1 = Ki @ vh; r1 -= r2 * np.dot(r1, r2); r1 /= np.linalg.norm(r1)
-    if r1[0] < 0: r1 = -r1                       # hacia la derecha
-    r3 = np.cross(r1, r2)
-    if r3[2] < 0: return falla('orientación imposible')
-    giro = math.degrees(math.acos(min(1, abs(r3[2]))))
-    if giro > 70: return falla(f'fachada demasiado de lado ({giro:.0f}°)')
-    H = K @ np.column_stack([r1, r2, r3])        # (s, t, 1) del plano de la fachada -> imagen
-    Hi = np.linalg.inv(H)
+    def rectificar(vh, mh):
+        c = np.array([w / 2, h / 2])
 
-    def plano(p):
-        q = np.c_[p, np.ones(len(p))] @ Hi.T
-        return q[:, :2] / q[:, 2:3]
-    ph = plano(np.r_[hor[mh][:, 0:2], hor[mh][:, 2:4]])
-    pv = plano(np.r_[vert[mv][:, 0:2], vert[mv][:, 2:4]])
-    s0, s1 = np.percentile(ph[:, 0], [3, 97])
-    t0 = np.percentile(ph[:, 1], 2)
-    t1 = max(np.percentile(pv[:, 1], 98), np.percentile(ph[:, 1], 98))
-    ds, dt = s1 - s0, t1 - t0
-    if ds <= 0 or dt <= 0: return falla('recuadro vacío')
-    s0 -= ds * .02; s1 += ds * .02; t0 -= dt * .12; t1 += dt * .02  # margen arriba para ver la silueta contra el cielo
-    asp = (s1 - s0) / (t1 - t0)
-    if not 0.25 < asp < 6: return falla(f'proporción rara ({asp:.2f})')
-    W = ancho_salida; Hh = int(round(W / asp))
-    if Hh > 1400: Hh = 1400; W = int(round(Hh * asp))
-    S = np.array([[(s1 - s0) / W, 0, s0], [0, (t1 - t0) / Hh, t0], [0, 0, 1]])
-    M = H @ S                                    # píxel de salida -> píxel de la foto
-    out = cv2.warpPerspective(a, M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
-    val = cv2.warpPerspective(np.full((h, w), 255, np.uint8), M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_NEAREST)
-    # quitar bordes sin foto: se va comiendo el lado con más hueco hasta que casi no queda
-    ok_ = val > 0
-    y0, y1, x0, x1 = 0, Hh, 0, W
-    while True:
-        r = ok_[y0:y1, x0:x1]
-        if r.size == 0 or (~r).mean() < .004: break
-        lados = [(~r[0]).mean(), (~r[-1]).mean(), (~r[:, 0]).mean(), (~r[:, -1]).mean()]
-        k = int(np.argmax(lados)); paso = max(1, int((y1 - y0 if k < 2 else x1 - x0) * .01))
-        if k == 0: y0 += paso
-        elif k == 1: y1 -= paso
-        elif k == 2: x0 += paso
-        else: x1 -= paso
-    if (y1 - y0) * (x1 - x0) < .4 * W * Hh: return falla('se sale de la foto')
-    out = out[y0:y1, x0:x1]
-    img = Image.fromarray(out)
-    p, z = colores(img)
-    return {'img': img, 'aspecto': img.width / img.height, 'pared': p, 'zocalo': z, 'ok': True,
-            'motivo': f'giro {giro:.0f}°, focal {f / w:.2f}·ancho'}
+        def ki(f): return np.linalg.inv(np.array([[f, 0, c[0]], [0, f, c[1]], [0, 0, 1]]))
+        f = None
+        if abs(vv[2]) > 1e-9 and abs(vh[2]) > 1e-9:
+            f2 = -np.dot(vv[:2] / vv[2] - c, vh[:2] / vh[2] - c)
+            if f2 > 0 and 0.5 * w < math.sqrt(f2) < 2.5 * w: f = math.sqrt(f2)
+        if f is None: f = 0.9 * max(w, h)
+        Ki = ki(f); K = np.linalg.inv(Ki)
+        r2 = Ki @ vv; r2 /= np.linalg.norm(r2)
+        if r2[1] < 0: r2 = -r2                       # hacia abajo en la imagen
+        r1 = Ki @ vh; r1 -= r2 * np.dot(r1, r2); r1 /= np.linalg.norm(r1)
+        if r1[0] < 0: r1 = -r1                       # hacia la derecha
+        r3 = np.cross(r1, r2)
+        if r3[2] < 0: return ('orientación imposible')
+        giro = math.degrees(math.acos(min(1, abs(r3[2]))))
+        if giro > 70: return (f'fachada demasiado de lado ({giro:.0f}°)')
+        H = K @ np.column_stack([r1, r2, r3])        # (s, t, 1) del plano de la fachada -> imagen
+        Hi = np.linalg.inv(H)
+
+        def plano(p):
+            q = np.c_[p, np.ones(len(p))] @ Hi.T
+            return q[:, :2] / q[:, 2:3]
+        ph = plano(np.r_[hor[mh][:, 0:2], hor[mh][:, 2:4]])
+        pv = plano(np.r_[vert[mv][:, 0:2], vert[mv][:, 2:4]])
+        s0, s1 = np.percentile(ph[:, 0], [3, 97])
+        t0 = np.percentile(ph[:, 1], 2)
+        t1 = max(np.percentile(pv[:, 1], 98), np.percentile(ph[:, 1], 98))
+        ds, dt = s1 - s0, t1 - t0
+        if ds <= 0 or dt <= 0: return ('recuadro vacío')
+        s0 -= ds * .02; s1 += ds * .02; t0 -= dt * .12; t1 += dt * .02  # margen arriba para ver la silueta contra el cielo
+        asp = (s1 - s0) / (t1 - t0)
+        if not 0.25 < asp < 6: return (f'proporción rara ({asp:.2f})')
+        W = ancho_salida; Hh = int(round(W / asp))
+        if Hh > 1400: Hh = 1400; W = int(round(Hh * asp))
+        S = np.array([[(s1 - s0) / W, 0, s0], [0, (t1 - t0) / Hh, t0], [0, 0, 1]])
+        M = H @ S                                    # píxel de salida -> píxel de la foto
+        out = cv2.warpPerspective(a, M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
+        val = cv2.warpPerspective(np.full((h, w), 255, np.uint8), M, (W, Hh), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_NEAREST)
+        # quitar bordes sin foto: se va comiendo el lado con más hueco hasta que casi no queda
+        ok_ = val > 0
+        y0, y1, x0, x1 = 0, Hh, 0, W
+        while True:
+            r = ok_[y0:y1, x0:x1]
+            if r.size == 0 or (~r).mean() < .004: break
+            lados = [(~r[0]).mean(), (~r[-1]).mean(), (~r[:, 0]).mean(), (~r[:, -1]).mean()]
+            k = int(np.argmax(lados)); paso = max(1, int((y1 - y0 if k < 2 else x1 - x0) * .01))
+            if k == 0: y0 += paso
+            elif k == 1: y1 -= paso
+            elif k == 2: x0 += paso
+            else: x1 -= paso
+        if (y1 - y0) * (x1 - x0) < area_min * W * Hh: return ('se sale de la foto')
+        out = out[y0:y1, x0:x1]
+        img = Image.fromarray(out)
+        p, z = colores(img)
+        return {'img': img, 'aspecto': img.width / img.height, 'pared': p, 'zocalo': z, 'ok': True,
+                'motivo': f'giro {giro:.0f}°, focal {f / w:.2f}·ancho'}
+
+    motivo = 'pocas horizontales'
+    if vh is not None and mh.sum() >= 5:
+        r = rectificar(vh, mh)
+        if isinstance(r, dict): return r
+        motivo = r
+        if 'se sale' in r and area_min > .15:   # foto muy de lado: vale un recorte más pequeño, pero de frente
+            r2 = enderezar(ruta, ancho_salida, .15)
+            if r2['ok'] and not r2.get('parcial'):
+                r2['motivo'] = 'recorte pequeño; ' + r2['motivo']; return r2
+    # plan B: enderezar solo las verticales (lo que más se nota) y dejar las horizontales como en la foto
+    vh2 = np.array([1., 0., 0.])
+    lon = np.hypot(hor[:, 2] - hor[:, 0], hor[:, 3] - hor[:, 1]) + 1e-9
+    mh2 = consistentes(vh2, (hor[:, 0:2] + hor[:, 2:4]) / 2, (hor[:, 2:4] - hor[:, 0:2]) / lon[:, None], math.radians(6))
+    if mh2.sum() >= 3:
+        r = rectificar(vh2, mh2)
+        if isinstance(r, dict):
+            # las horizontales siguen en perspectiva: quedarse con el trozo donde la fachada está casi de frente
+            # (donde sus líneas horizontales no se inclinan más de 7°)
+            b = np.asarray(r['img']); g2 = cv2.cvtColor(b, cv2.COLOR_RGB2GRAY); s2 = segmentos(g2)
+            if len(s2):
+                an = np.degrees(np.arctan2(s2[:, 3] - s2[:, 1], s2[:, 2] - s2[:, 0]))
+                an = (an + 90) % 180 - 90
+                horiz = np.abs(an) < 40
+                mx = (s2[:, 0] + s2[:, 2]) / 2; lo = np.hypot(s2[:, 2] - s2[:, 0], s2[:, 3] - s2[:, 1])
+                nb = 12; bw = b.shape[1] / nb; buena = np.zeros(nb, bool)
+                for k in range(nb):
+                    sel_ = horiz & (mx >= k * bw) & (mx < (k + 1) * bw)
+                    if lo[sel_].sum() > 0:
+                        o = np.argsort(an[sel_]); cw = np.cumsum(lo[sel_][o])
+                        med = an[sel_][o][np.searchsorted(cw, cw[-1] / 2)]
+                        buena[k] = abs(med) < 6
+                run = max(tramos_bool(buena), key=lambda t: t[1] - t[0], default=None)
+                if run and run[1] - run[0] >= 4:
+                    x0, x1 = int(run[0] * bw), int(run[1] * bw)
+                    if x1 - x0 > b.shape[1] * .3:
+                        r['img'] = Image.fromarray(b[:, x0:x1]); r['aspecto'] = r['img'].width / r['img'].height
+                        r['pared'], r['zocalo'] = colores(r['img'])
+            r['motivo'] = f'solo verticales ({motivo}); ' + r['motivo']; r['parcial'] = True
+            return r
+        motivo += '; ' + r
+    return falla(motivo)
 
 
 if __name__ == '__main__':

@@ -48,13 +48,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 from enderezar import enderezar
 from zonas import zonas
 from elementos import detectar, construir, borrar_barandillas
-from sintetica import nitidez, pintar
+from sintetica import nitidez, pintar, fachada_tipo
 import trimesh
 def recortar(ref, plantas):
     src = os.path.join(DAT, 'fotos', ref + '.jpg')
     if not os.path.exists(src): return None
     r = enderezar(src)
-    if not r['ok']:   # sin enderezar la foto queda torcida: la casa lleva solo sus colores
+    if not r['ok'] or r.get('parcial'):   # foto que no se puede poner de frente: fachada tipo con sus colores (más abajo)
         return {'asp': None, 'pared': r['pared'], 'zocalo': r['zocalo'], 'ok': False}
     z = zonas(r['img'], plantas)              # cielo transparente, cornisa y forjados
     el = aplicar_edicion(ref, detectar(r['img'], z, plantas))   # balcones, huecos, rejas, cornisa
@@ -75,7 +75,7 @@ def recortar(ref, plantas):
 
 # --- correcciones hechas a mano en el visor (botón «Editar casa»), descargadas de su base de datos
 EDIC = {}
-_ed = os.path.join(DAT, 'ediciones.json')
+_ed = os.path.join(os.path.dirname(__file__), '..', 'datos', 'ediciones.json')   # correcciones hechas en el visor
 if os.path.exists(_ed):
     for e in json.load(open(_ed)): EDIC[e['ref']] = e
 
@@ -117,56 +117,69 @@ fotos = {}
 n_fach = 0
 piezas = []        # balcones, rejas, cornisas... de todas las fachadas (scripts/elementos.py)
 cuenta = {}
+from shapely.geometry import Point
 for ref, partes in por_ref.items():
     partes.sort(key=lambda p: p[0])
-    dmin, c, ring = partes[0]
-    aristas = []
-    for k in range(len(ring) - 1):
-        (x0, y0), (x1, y1) = ring[k], ring[k + 1]
-        lon = math.hypot(x1 - x0, y1 - y0)
-        if lon < 1.5: continue
-        m = ((x0 + x1) / 2, (y0 + y1) / 2)
-        d = L.distance(LineString([ring[k], ring[k + 1]]))
-        # dirección de la calle junto a la arista
-        s = L.project(LineString([m, m]).centroid); p0 = L.interpolate(max(s - 3, 0)); p1 = L.interpolate(min(s + 3, L.length))
-        cx_, cy_ = p1.x - p0.x, p1.y - p0.y
-        cosang = abs((x1 - x0) * cx_ + (y1 - y0) * cy_) / (lon * math.hypot(cx_, cy_) + 1e-9)
-        if d < dmin + 1.5 and cosang > .85: aristas.append(k)
-    if not aristas: continue
-    tam = recortar(ref, c['pl'])
+    dmin = partes[0][0]
+    # todas las partes de la parcela que dan a la calle (una parcela grande puede tener varias alas)
+    segs = []; normales = {}
+    for dpar, c, ring in partes:
+        if dpar > dmin + 2.0: continue
+        for k in range(len(ring) - 1):
+            (x0, y0), (x1, y1) = ring[k], ring[k + 1]
+            lon = math.hypot(x1 - x0, y1 - y0)
+            if lon < 1.5: continue
+            m = ((x0 + x1) / 2, (y0 + y1) / 2)
+            d = L.distance(LineString([ring[k], ring[k + 1]]))
+            # dirección de la calle junto a la arista
+            sp = L.project(Point(m)); p0 = L.interpolate(max(sp - 3, 0)); p1 = L.interpolate(min(sp + 3, L.length))
+            cx_, cy_ = p1.x - p0.x, p1.y - p0.y
+            cosang = abs((x1 - x0) * cx_ + (y1 - y0) * cy_) / (lon * math.hypot(cx_, cy_) + 1e-9)
+            if not (d < dpar + 1.5 and cosang > .85): continue
+            # la arista, orientada de izquierda a derecha según se mira desde la calle
+            (ax, ay), (bx, by) = ring[k], ring[k + 1]
+            nx_, ny_ = -(by - ay) / lon, (bx - ax) / lon
+            if L.distance(Point(m[0] + nx_, m[1] + ny_)) > L.distance(Point(m[0] - nx_, m[1] - ny_)): nx_, ny_ = -nx_, -ny_
+            rx, ry = -ny_, nx_                      # derecha del que mira la fachada desde la calle
+            if (bx - ax) * rx + (by - ay) * ry < 0: (ax, ay), (bx, by) = (bx, by), (ax, ay)
+            a_l, b_l = [round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]
+            normales[(tuple(a_l), tuple(b_l))] = (nx_, -ny_)   # hacia la calle, en coordenadas locales
+            segs.append(((ax + bx) / 2 * rx + (ay + by) / 2 * ry, [a_l, b_l], c))
+    if not segs: continue
+    segs.sort(key=lambda t: t[0])
+    c0 = partes[0][1]                                  # la parte más cercana manda en plantas y suelo
+    tam = recortar(ref, c0['pl'])
     if not tam: continue
     fotos[ref] = tam
-    if not tam['ok']: continue
-    # cada arista, orientada de izquierda a derecha según se mira desde la calle, y ordenadas igual
-    segs = []; normales = {}
-    for k in aristas:
-        (ax, ay), (bx, by) = ring[k], ring[k + 1]
-        lon = math.hypot(bx - ax, by - ay); nx_, ny_ = -(by - ay) / lon, (bx - ax) / lon
-        mx, my = (ax + bx) / 2, (ay + by) / 2
-        from shapely.geometry import Point
-        if L.distance(Point(mx + nx_, my + ny_)) > L.distance(Point(mx - nx_, my - ny_)): nx_, ny_ = -nx_, -ny_
-        rx, ry = -ny_, nx_                      # derecha del que mira la fachada desde la calle
-        if (bx - ax) * rx + (by - ay) * ry < 0: (ax, ay), (bx, by) = (bx, by), (ax, ay)
-        a_l, b_l = [round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]
-        normales[(tuple(a_l), tuple(b_l))] = (nx_, -ny_)   # hacia la calle, en coordenadas locales
-        segs.append(((ax + bx) / 2 * rx + (ay + by) / 2 * ry, [a_l, b_l]))
-    segs.sort(key=lambda s: s[0])
-    c['f'] = [s[1] for s in segs]
-    c['foto'] = ref
+    todos = [t[1] for t in segs]
+    total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in todos)
+    if not tam['ok']:
+        # la foto no se puede poner de frente: fachada tipo dibujada en Python, con los colores de la foto
+        img, V, hf, el = fachada_tipo(total, c0['pl'], tam['pared'], tam['zocalo'])
+        el = aplicar_edicion(ref, el)
+        img.save(os.path.join(OUT, 'fotos', ref + '.webp'), quality=85)
+        tam.update({'ok': True, 'tipo': True, 'asp': round(total / V[-1][1], 3), 'v': V, 'hf': hf, '_el': el})
+    # cada parte guarda sus aristas y dónde empiezan dentro de la fachada entera
+    off = 0.0
+    for _, seg, c in segs:
+        L_ = math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1])
+        if not c.get('f'): c['f'], c['fn'], c['fo'] = [], [], round(off, 3)
+        c['f'].append(seg); c['fn'].append([round(v, 4) for v in normales[(tuple(seg[0]), tuple(seg[1]))]])
+        c['ft'] = round(total, 3); c['foto'] = ref
+        off += L_
+    for _, _, c in segs: c['ft'] = round(total, 3)
     n_fach += 1
     # cuántas veces cabe la foto a lo largo de la fachada (con sus proporciones reales)
-    total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in c['f'])
     ancho_foto = tam['asp'] * tam['v'][-1][1]
     tam['veces'] = round(total / ancho_foto) if total / ancho_foto >= 1.5 else 1
     # balcones, rejas, cornisa e impostas sacados de la foto, en 3D
     el = tam.pop('_el')
-    c['fn'] = [list(map(lambda v: round(v, 4), normales[(tuple(a), tuple(b))])) for a, b in c['f']]
     tam['huecos'] = [{k: v for k, v in e.items() if k != 'tipo'} for e in el if e['tipo'] == 'hueco']
     tam['elementos'] = [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in e.items() if not k.startswith('_')}
                         for e in el if e['tipo'] in ('balcon', 'hueco', 'reja')]
     tam['editada'] = ref in EDIC
     for e in el: cuenta[e['tipo']] = cuenta.get(e['tipo'], 0) + 1
-    piezas += construir(el, c['f'], c['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])
+    piezas += construir(el, todos, c0['b'], tam['veces'], lambda a, b: normales[(tuple(a), tuple(b))], tam['pared'], tam['hf'])
     tam['n_elementos'] = len(el)
 
 # fotos originales del Catastro (sin enderezar), para verlas en el editor, también las de casas sin fachada a la calle

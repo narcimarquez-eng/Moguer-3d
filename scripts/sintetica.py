@@ -171,3 +171,49 @@ def pintar(img_rgba, z, elems, ancho_m, semilla=1):
     out = np.clip(out, 0, 255).astype(np.uint8)
     a = cv2.resize(alfa, (W, H), interpolation=cv2.INTER_LINEAR)
     return Image.fromarray(np.dstack([out, a]), 'RGBA'), (zc['alto'] if zc else None)
+
+
+def fachada_tipo(ancho_m, plantas, pared, zocalo, semilla=1):
+    """Fachada dibujada para una casa cuya foto no sirve: en vez de dejarla en blanco, una fachada típica
+    de Moguer con sus colores. Planta baja con puerta en el centro y ventanas con reja a los lados; en las
+    plantas altas, una balconera con balcón por vano. Vanos de unos 3,2 m. Devuelve la imagen (RGBA, con
+    la misma convención que las fotos), los puntos de control v<->metros, la altura hasta la cornisa y
+    los elementos (en el formato de elementos.detectar, así salen también en 3D y se pueden editar)."""
+    rng = np.random.default_rng(semilla)
+    plantas = max(1, int(plantas or 1))
+    hf = 3.2 * plantas; ytop = hf + .8
+    W = int(min(2048, max(256, ancho_m * PX_M))); H = int(min(2048, max(256, ytop * PX_M)))
+    fila = lambda m: int(round((1 - m / ytop) * (H - 1)))
+    col = lambda u: int(round(u * (W - 1)))
+    pared = np.array(pared, np.float32); zoc = np.array(zocalo, np.float32)
+    out = np.tile(pared, (H, W, 1)) + (_grano(H, W, 14, 1.2, rng) + _grano(H, W, .7, 1.1, rng))[..., None]
+    out[fila(.8):] = zoc + _grano(H - fila(.8), W, 1, 3, rng)[..., None]
+    out[fila(.8) - 4:fila(.8)] = zoc * 1.08
+    out[fila(hf + .05):fila(hf - .3)] = pared * .92; out[fila(hf - .3) - 3:fila(hf - .3)] = pared * .7
+    n = max(1, round(ancho_m / 3.2)); el = []
+    madera = np.array([92, 60, 38], np.float32); vid = np.array([38, 46, 56], np.float32); marco = np.array([236, 234, 228], np.float32)
+
+    def hueco(u0, u1, y0, y1, clase):
+        x0, x1, ya, yb = col(u0), col(u1), fila(y1), fila(y0)
+        if clase == 'puerta':
+            out[ya:yb, x0:x1] = madera; mid = (x0 + x1) // 2; out[ya:yb, mid - 1:mid + 1] = madera * .55
+        else:
+            out[ya:yb, x0:x1] = marco; m = max(3, int(.06 * PX_M)); mid = (x0 + x1) // 2
+            for xa, xb in ((x0 + m, mid - m // 2), (mid + m // 2, x1 - m)):
+                out[ya + m:yb - m, xa:xb] = vid * np.linspace(1.35, .85, max(1, yb - ya - 2 * m))[:, None, None]
+        el.append({'tipo': 'hueco', 'clase': clase, 'u0': u0, 'u1': u1, 'y0': y0, 'y1': y1})
+
+    for i in range(n):
+        c = (i + .5) / n; du = lambda m: m / ancho_m
+        if i == n // 2:
+            hueco(c - du(.6), c + du(.6), 0, 2.5, 'puerta'); el.append({'tipo': 'puerta', 'u0': c - du(.6), 'u1': c + du(.6), 'y0': 0, 'y1': 2.5})
+        else:
+            hueco(c - du(.55), c + du(.55), .9, 2.4, 'ventana')
+            el.append({'tipo': 'reja', 'u0': c - du(.6), 'u1': c + du(.6), 'y0': .85, 'y1': 2.45})
+        for k in range(1, plantas):
+            y = 3.2 * k + .05
+            hueco(c - du(.5), c + du(.5), y, y + 2.2, 'balconera')
+            el.append({'tipo': 'balcon', 'u0': c - du(.8), 'u1': c + du(.8), 'y': y, 'alto': 1.0, 'vuelo': .5})
+    el.append({'tipo': 'cornisa', 'y': hf, 'color': [int(v) for v in np.clip(pared * .95, 0, 255)]})
+    img = Image.fromarray(np.dstack([np.clip(out, 0, 255).astype(np.uint8), np.full((H, W), 255, np.uint8)]), 'RGBA')
+    return img, [[0.0, 0.0], [round(hf / ytop, 4), hf], [1.0, ytop]], hf, el
