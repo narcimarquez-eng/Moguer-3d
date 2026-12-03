@@ -4,7 +4,7 @@ Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
 
 ## Todo el pueblo
 
-El pueblo está dividido en 130 zonas de 300 × 300 m (`demo/zonas.json`): todas las casillas con al menos 5 edificios del Catastro, el 98,6 % de las casas, con 3.981 fotos de fachada (de 4.146 parcelas con referencia; las demás no tienen foto en el Catastro). Las que no tienen calle con nombre llevan el del paraje más cercano. El visor (`demo/index.html`) tiene un menú y un mapa para elegir la zona (la dirección `#z5-7` abre esa zona directamente) y carga también las 8 zonas de alrededor en versión ligera (relieve con ortofoto y casas con su color), para que el pueblo se vea seguido.
+El pueblo está dividido en 130 zonas de 300 × 300 m (`demo/zonas.json`): todas las casillas con al menos 5 edificios del Catastro, el 98,6 % de las casas, con 3.981 fotos de fachada (de 4.146 parcelas con referencia; las demás no tienen foto en el Catastro), todas colocadas menos 2. Las que no tienen calle con nombre llevan el del paraje más cercano. El visor (`demo/index.html`) tiene un menú y un mapa para elegir la zona (la dirección `#z5-7` abre esa zona directamente) y carga también las 8 zonas de alrededor en versión ligera (relieve con ortofoto y casas con su color), para que el pueblo se vea seguido.
 
 Para rehacerlo todo:
 
