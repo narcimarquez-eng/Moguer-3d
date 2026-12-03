@@ -203,9 +203,55 @@ const M = { pos: [], col: [] };
 const rangosM = [], rangosT = []; let triT = 0;      // [primer triángulo, último, casa]: para saber qué casa se toca
 const zocaloGris = new THREE.Color(0xb7a58a);
 const rgb = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
+// ---------- fachada genérica: para los muros que dan a la calle sin foto. Un vano de 3,2 m dibujado en un lienzo
+// (planta baja con ventana de reja y zócalo, planta alta con balconera y balcón), que se repite a lo largo y se
+// tiñe con el color de la casa.
+const TEXG = (() => {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const g = cv.getContext('2d');
+  const W = 256, H = 256, px = W / 3.2;                       // 80 px por metro
+  const planta = (y0, alta) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, y0, W, H);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .035})`; g.fillRect(Math.random() * W, y0 + Math.random() * H, 3, 3); }
+    const x0 = 1.05 * px, x1 = 2.15 * px;
+    if (!alta) {
+      g.fillStyle = '#b9ab94'; g.fillRect(0, y0 + H - .7 * px, W, .7 * px);            // zócalo
+      g.fillStyle = '#a3957d'; g.fillRect(0, y0 + H - .72 * px, W, 4);
+      const v0 = y0 + H - 2.4 * px, v1 = y0 + H - .9 * px;
+      g.fillStyle = '#e8e4da'; g.fillRect(x0 - 6, v0 - 6, x1 - x0 + 12, v1 - v0 + 12);
+      g.fillStyle = '#3a4048'; g.fillRect(x0, v0, x1 - x0, v1 - v0);
+      g.strokeStyle = '#151515'; g.lineWidth = 3;
+      for (let x = x0 + 8; x < x1; x += 11) { g.beginPath(); g.moveTo(x, v0 - 4); g.lineTo(x, v1 + 4); g.stroke(); }
+      for (const y of [v0 + 6, (v0 + v1) / 2, v1 - 6]) { g.beginPath(); g.moveTo(x0 - 4, y); g.lineTo(x1 + 4, y); g.stroke(); }
+      g.fillStyle = '#d6d0c2'; g.fillRect(x0 - 8, v1 + 6, x1 - x0 + 16, 7);             // alféizar
+    } else {
+      const v0 = y0 + H - 2.5 * px, v1 = y0 + H - .05 * px;
+      g.fillStyle = '#e8e4da'; g.fillRect(x0 - 6, v0 - 6, x1 - x0 + 12, v1 - v0 + 6);
+      g.fillStyle = '#5b3d28'; g.fillRect(x0, v0, x1 - x0, v1 - v0);                       // balconera de madera
+      g.fillStyle = '#3a4048'; g.fillRect(x0 + 8, v0 + 8, (x1 - x0) / 2 - 12, (v1 - v0) * .45); g.fillRect((x0 + x1) / 2 + 4, v0 + 8, (x1 - x0) / 2 - 12, (v1 - v0) * .45);
+      g.fillStyle = '#c9c2b2'; g.fillRect(x0 - 18, v1 - 8, x1 - x0 + 36, 10);           // losa del balcón
+      g.strokeStyle = '#151515'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(x0 - 16, v1 - 8 - .95 * px); g.lineTo(x1 + 16, v1 - 8 - .95 * px); g.stroke();
+      for (let x = x0 - 14; x <= x1 + 14; x += 9) { g.beginPath(); g.moveTo(x, v1 - 8 - .95 * px); g.lineTo(x, v1 - 8); g.stroke(); }
+    }
+  };
+  planta(256, false); planta(0, true);                       // abajo la planta baja (v 0–0,5), arriba la alta (v 0,5–1)
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+})();
+const G = { pos: [], uv: [], col: [] };
+function fachadaGenerica(a, b, n, base, pl, alto, color) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), veces = Math.max(1, Math.round(L / 3.2));
+  const p = (s, y) => [a[0] + (b[0] - a[0]) * s + n[0] * .02, y, a[1] + (b[1] - a[1]) * s + n[1] * .02];
+  const banda = (y0, y1, v0, v1) => {
+    const P = [[0, y0, 0, v0], [1, y0, veces, v0], [1, y1, veces, v1], [0, y1, 0, v1]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { G.pos.push(...p(P[k][0], P[k][1])); G.uv.push(P[k][2], P[k][3]); G.col.push(...color); }
+  };
+  for (let k = 0; k < pl; k++) banda(base + 3.2 * k, base + 3.2 * (k + 1), k ? .5 : 0, k ? 1 : .5);
+  if (alto > 3.2 * pl) banda(base + 3.2 * pl, base + alto, .5, .52);         // pretil: liso
+}
 for (const [ci, c] of esc.casas.entries()) {
   const iniM = M.pos.length / 9;
-  const r = c.r, y0 = c.b - 1.0;
+  const r = c.r, y0 = (c.b0 ?? c.b) - 1.0;      // los muros bajan hasta el punto más bajo de la casa
   // si la casa tiene foto, todos sus muros llevan el color de pared y de zócalo sacado de ella
   const fach = c.fach || [];                     // fachadas con foto de esta parte (dos en una esquina)
   const info = (fach[0] && esc.fotos[fach[0].foto]) || (c.ref && esc.fotos[c.ref]);
@@ -215,9 +261,16 @@ for (const [ci, c] of esc.casas.entries()) {
   const y1 = c.b + (fach.length && info && info.hf ? info.hf : c.h);
   const conFoto = new Set();
   for (const F of fach) for (const [a, b] of F.f) conFoto.add(`${a}|${b}`).add(`${b}|${a}`);
+  // muros a la calle sin foto: fachada genérica en el color de la casa (con su zócalo por debajo del suelo)
+  const genericas = new Set();
+  for (const [a, b, nx, nz] of c.fg || []) {
+    genericas.add(`${a}|${b}`).add(`${b}|${a}`);
+    fachadaGenerica(a, b, [nx, nz], c.b, Math.max(1, c.pl || 1), c.h, blanco.toArray());
+    quad(M, a, b, y0, c.b, zocalo.toArray());
+  }
   for (let k = 0; k < r.length; k++) {
     const a = r[k], b = r[(k + 1) % r.length];
-    if (conFoto.has(`${a}|${b}`)) continue;
+    if (conFoto.has(`${a}|${b}`) || genericas.has(`${a}|${b}`)) continue;
     quad(M, a, b, y0, c.b + 0.7, zocalo.toArray());
     quad(M, a, b, c.b + 0.7, y1, blanco.toArray());
   }
@@ -293,6 +346,13 @@ for (const [ci, c] of esc.casas.entries()) {
   m.castShadow = m.receiveShadow = true;
   m.userData.rangos = rangosM;
   scene.add(m); tocables.push(m);
+}
+if (G.pos.length) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(G.uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(G.col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TEXG, vertexColors: true, side: THREE.DoubleSide }));
+  m.receiveShadow = true; scene.add(m);
 }
 {
   const pos = [], uv = [], ix = [];
@@ -691,6 +751,22 @@ total();
 })();
 if (qs.get('editar')) { $('#bEditar').click(); abrir(+qs.get('editar')); }
 
+// ---------- la iglesia de Santa María de la Granada (modelo hecho a mano, scripts/iglesia.py)
+async function cargarIglesia() {
+  try {
+    const I = await (await fetch('iglesia.json')).json();
+    const [CX, CY] = esc.origen_utm, x = I.utm[0] - CX, zz = -(I.utm[1] - CY);
+    if (Math.hypot(x, zz) > 700) return;                          // lejos de esta zona
+    const bin = Uint8Array.from(atob(I.glb), ch => ch.charCodeAt(0)).buffer;
+    const g = await new GLTFLoader().parseAsync(bin, '');
+    g.scene.traverse(o => { if (o.name && I.ocultar.some(p => o.name.startsWith(p))) o.visible = false; if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+    g.scene.position.set(-I.centro_modelo[0], -I.centro_modelo[1], -I.centro_modelo[2]);
+    const grupo = new THREE.Group(); grupo.add(g.scene);
+    grupo.scale.setScalar(I.escala); grupo.rotation.y = I.giro; grupo.position.set(x, I.suelo, zz);
+    scene.add(grupo);
+  } catch (err) { console.warn('sin iglesia', err); }
+}
+
 // ---------- fondo de todo el recuadro (scripts/fondo.py): relieve cada 10 m con la ortofoto y las casas sueltas de
 // las casillas que no son zona. Va algo más bajo que las zonas, para que no asome por encima.
 async function cargarFondo() {
@@ -819,6 +895,7 @@ function marco(ahora) {
 }
 $('#carga').remove();
 window.listo = true;
+cargarIglesia();
 if (!qs.get('solo')) { cargarFondo(); cargarVecinas(); }
 requestAnimationFrame(marco);
 </script>

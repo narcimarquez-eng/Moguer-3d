@@ -142,6 +142,10 @@ def aplicar_edicion(ref, el):
     return out
 
 # --- casas: todas las del recuadro con margen; fachadas con foto solo para las de dentro de la zona
+from iglesia import huella as _huella_iglesia, suelo as _suelo_iglesia
+IGLESIA = _huella_iglesia().buffer(1.0)
+APLANAR = []                                     # (polígono, cota): el terreno bajo las casas, a su altura
+if IGLESIA.intersects(caja_m): APLANAR.append((IGLESIA, _suelo_iglesia()))
 casas = []
 caja_z = Polygon([(Z0, ZN0), (Z1, ZN0), (Z1, ZN1), (Z0, ZN1)])
 feats = json.load(open(os.path.join(DAT, 'casas.geojson')))['features']
@@ -151,10 +155,15 @@ for f in feats:
     P = Polygon(ring)
     if not P.is_valid or not caja_m.contains(P.centroid): continue
     pr = f['properties']
-    base = min(cota(x, y) for x, y in ring)
+    if IGLESIA.contains(P.centroid): continue            # bajo la iglesia va su modelo (scripts/iglesia.py)
+    # la casa se apoya en la cota media de su contorno (en ladera, con la más baja quedaba medio enterrada);
+    # el terreno de debajo se aplana a esa altura y los muros bajan hasta el punto más bajo (b0)
+    cotas = [cota(x, y) for x, y in ring]
+    base, base0 = float(np.median(cotas)), min(cotas)
     alto = 3.2 * (pr['plantas'] or 1) + (0.6 if (pr['plantas'] or 1) > 0 else 0)
-    c = {'ref': pr['ref'], 'pl': pr['plantas'], 'b': round(base, 2), 'h': round(alto, 2),
+    c = {'ref': pr['ref'], 'pl': pr['plantas'], 'b': round(base, 2), 'b0': round(base0, 2), 'h': round(alto, 2),
          'r': [[round(x - CX, 2), round(-(y - CY), 2)] for x, y in ring[:-1]]}
+    APLANAR.append((P, base))
     if not caja_z.contains(P.centroid): c['fuera'] = True
     casas.append(c)
     if pr['ref'] and not c.get('fuera'): por_ref.setdefault(pr['ref'], []).append((P, c, ring))
@@ -327,6 +336,52 @@ for c in casas:
     if not os.path.exists(src): continue
     im = Image.open(src).convert('RGB'); im.thumbnail((900, 900)); im.save(os.path.join(OUT, 'fotos', 'orig', ref + '.jpg'), quality=80)
     originales[ref] = [im.width, im.height]
+
+# --- fachadas genéricas: muros que dan a una calle y no llevan foto (partes que no son la principal, calles
+# traseras, parcelas sin foto en otra calle...). El visor les pone una fachada típica por plantas en su color.
+arbol_casas = STRtree([P for P, _ in APLANAR])
+polys_casas = [P for P, _ in APLANAR]
+n_gen = 0
+for c in casas:
+    if c.get('fuera'): continue
+    ya = {(tuple(a), tuple(b)) for F in c.get('fach', []) for a, b in F['f']}
+    ya |= {(b, a) for a, b in ya}
+    r = [(x + CX, -z + CY) for x, z in c['r']]
+    P = Polygon(r)
+    if not P.is_valid: continue
+    fg = []
+    for k in range(len(r)):
+        (ax, ay), (bx, by) = r[k], r[(k + 1) % len(r)]
+        a_l, b_l = tuple(c['r'][k]), tuple(c['r'][(k + 1) % len(r)])
+        if (a_l, b_l) in ya: continue
+        lon = math.hypot(bx - ax, by - ay)
+        if lon < 2.5: continue
+        nx_, ny_ = (by - ay) / lon, -(bx - ax) / lon
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        if P.contains(Point(mx + nx_ * .5, my + ny_ * .5)): nx_, ny_ = -nx_, -ny_    # normal hacia fuera
+        fuera_p = Point(mx + nx_ * 1.5, my + ny_ * 1.5)
+        if any(polys_casas[i].contains(fuera_p) for i in arbol_casas.query(fuera_p)): continue   # medianera
+        cerca = [de_fachada[i] for i in arbol_calles.query(Point(mx, my).buffer(9))]
+        ok = False
+        for cl in cerca:
+            Ls = cl['ls']
+            if Ls.distance(Point(mx, my)) > 9: continue
+            sp = Ls.project(Point(mx, my)); p0 = Ls.interpolate(max(sp - 3, 0)); p1 = Ls.interpolate(min(sp + 3, Ls.length))
+            dx, dy = p1.x - p0.x, p1.y - p0.y
+            if abs((bx - ax) * dx + (by - ay) * dy) / (lon * math.hypot(dx, dy) + 1e-9) < .8: continue
+            if Ls.distance(Point(mx + nx_, my + ny_)) < Ls.distance(Point(mx, my)): ok = True; break
+        if ok: fg.append([list(a_l), list(b_l), round(nx_, 3), round(-ny_, 3)])
+    if fg: c['fg'] = fg; n_gen += len(fg)
+print(ZONA, 'fachadas genéricas:', n_gen)
+
+# --- el terreno bajo cada casa (y bajo la iglesia), aplanado a su altura
+for P, b in APLANAR:
+    a0, b0, a1, b1 = P.bounds
+    i0, i1 = max(0, int((a0 - E0) / 2)), min(nx - 1, int((a1 - E0) / 2) + 1)
+    j0, j1 = max(0, int((N1 - b1) / 2)), min(ny - 1, int((N1 - b0) / 2) + 1)
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
+            if Z[j, i] > b - .1 and P.contains(Point(E0 + (i + .5) * 2, N1 - (j + .5) * 2)): Z[j, i] = b - .1
 
 json.dump({'origen_utm': [CX, CY], 'epsg': 25829, 'caja': [E0 - CX, -(N1 - CY), E1 - CX, -(N0 - CY)],
            'mdt': {'nx': nx, 'ny': ny, 'paso': 2, 'z': [round(v, 2) for v in Z.ravel().tolist()]},
