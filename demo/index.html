@@ -99,7 +99,14 @@ const ZONAS = await (await fetch('zonas.json')).json();
 const ZID = (location.hash || '').slice(1) || 'z5-7';
 const ZONA = ZONAS.find(z => z.id === ZID) || ZONAS[0];
 const BASE = `zonas/${ZONA.id}/`;
-const esc = await (await fetch(BASE + 'escena.json')).json();
+// cada zona son tres archivos: base.json (escena, ortofoto y suelos), detalle.json (balcones y fotos de fachada) y
+// extra.json (fotos para comparar y del Catastro, que se cargan cuando hacen falta)
+const b64url = (b64, tipo) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type: tipo }));
+const BASEJ = await (await fetch(BASE + 'base.json')).json();
+const esc = BASEJ.escena;
+const DETALLE = fetch(BASE + 'detalle.json').then(r => r.json());
+let EXTRA = null;
+const extra = () => EXTRA || (EXTRA = fetch(BASE + 'extra.json').then(r => r.json()));
 document.title = `Moguer 3D · ${ZONA.calle}`;
 addEventListener('hashchange', () => location.reload());
 
@@ -137,7 +144,7 @@ function cota(x, zz) {
   const a = z[j * nx + i] * (1 - tx) + z[j * nx + i + 1] * tx, b = z[(j + 1) * nx + i] * (1 - tx) + z[(j + 1) * nx + i + 1] * tx;
   return a * (1 - ty) + b * ty;
 }
-const orto = await tex(BASE + 'orto.jpg');
+const orto = await tex(b64url(BASEJ.orto, 'image/jpeg'));
 {
   const g = new THREE.PlaneGeometry(cx1 - cx0 - paso, cz1 - cz0 - paso, nx - 1, ny - 1);
   g.rotateX(-Math.PI / 2);
@@ -161,7 +168,7 @@ function interp(x, xs, ys) {
 }
 // ---------- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía y adoquín en las demás
 {
-  const suelos = await (await fetch(BASE + 'suelos.json')).json();
+  const suelos = BASEJ.suelos;
   const tA = await tex('suelo_andalucia.jpg'), tB = await tex('suelo_adoquin.jpg'), tC = await tex('suelo_asfalto.jpg');
   if (tC) { tC.wrapS = tC.wrapT = THREE.RepeatWrapping; }
   if (tA) { tA.wrapS = THREE.RepeatWrapping; tA.wrapT = THREE.ClampToEdgeWrapping; }
@@ -303,12 +310,12 @@ for (const [ci, c] of esc.casas.entries()) {
 async function cargarPaquete(nombre, tipo) {
   const out = {};
   try {
-    const j = await (await fetch(BASE + nombre)).json();
+    const j = nombre === 'fotos' ? (await DETALLE).fotos : (await extra())[nombre];
     for (const [k, b64] of Object.entries(j)) out[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type: tipo }));
   } catch (e) { console.warn('sin', nombre, e); }
   return out;
 }
-const FOTO = await cargarPaquete('fotos.json', 'image/webp');
+const FOTO = await cargarPaquete('fotos', 'image/webp');
 let COMPARAR = null, ORIG = null;                     // se cargan cuando hacen falta
 const fotoMallas = [];
 await Promise.all([...fotosGeo].map(async ([ref, d]) => {
@@ -334,7 +341,7 @@ const elementos = [];
   // el GLB va en base64 dentro de un JSON y se lee aquí mismo: el visor de Claude no deja pedir direcciones data:
   let glb = null;
   try {
-    const j = await (await fetch(BASE + 'elementos.glb.json')).json();
+    const j = (await DETALLE).elementos;
     let bin = Uint8Array.from(atob(j.gz || j.glb), ch => ch.charCodeAt(0)).buffer;
     if (j.gz) bin = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     glb = await new GLTFLoader().parseAsync(bin, '');
@@ -413,7 +420,7 @@ $('#bBorrosas').onclick = async () => {
   // las fotos originales de las fachadas mejoradas o simuladas se cargan la primera vez que se piden
   if (!COMPARAR) {
     $('#bBorrosas').textContent = 'Cargando fotos…';
-    COMPARAR = await cargarPaquete('fotos_foto.json', 'image/webp');
+    COMPARAR = await cargarPaquete('comparar', 'image/webp');
     for (const m of fotoMallas) {
       const u = COMPARAR[m.userData.clave]; if (!u) continue;
       const t0 = await tex(u); if (t0) t0.wrapS = THREE.RepeatWrapping;
@@ -607,7 +614,7 @@ $('#edTipo').onchange = () => {
 // --- fotos: la de la casa y las de las parcelas cercanas (las originales del Catastro, sin enderezar)
 async function miniaturas() {
   const caja = $('#edMinis'); caja.replaceChildren();
-  if (!ORIG) { caja.textContent = 'Cargando fotos del Catastro…'; ORIG = await cargarPaquete('fotos_orig.json', 'image/jpeg'); caja.replaceChildren(); }
+  if (!ORIG) { caja.textContent = 'Cargando fotos del Catastro…'; ORIG = await cargarPaquete('orig', 'image/jpeg'); caja.replaceChildren(); }
   const yo = sel.c.ref ? centroRef[sel.c.ref] : centro(sel.c);
   const lista = Object.keys(esc.originales).filter(k => centroRef[k])
     .map(k => [k, Math.hypot(centroRef[k][0] - yo[0], centroRef[k][1] - yo[1])])
@@ -692,8 +699,8 @@ async function cargarVecinas() {
   for (const z of vecinas) {
     try {
       const B = `zonas/${z.id}/`;
-      const e2 = await (await fetch(B + 'escena.json')).json();
-      const o2 = await tex(B + 'orto.jpg');
+      const b2 = await (await fetch(B + 'base.json')).json(), e2 = b2.escena;
+      const o2 = await tex(b64url(b2.orto, 'image/jpeg'));
       const dx = e2.origen_utm[0] - CX, dz = -(e2.origen_utm[1] - CY);
       // relieve: solo la parte de la zona (sin su margen), un poco por debajo del de la zona principal
       const { nx, ny, paso, z: Z2 } = e2.mdt, [c0, c1, c2, c3] = e2.caja;

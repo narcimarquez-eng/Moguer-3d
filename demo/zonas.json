@@ -1,5 +1,260 @@
 [
 {
+"id": "z6-14",
+"bbox": [
+691847,
+4129500,
+692147,
+4129800
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de Los Molinos",
+"x": 6,
+"y": 14,
+"lugar": "Los Molinos"
+},
+{
+"id": "z7-14",
+"bbox": [
+692147,
+4129500,
+692447,
+4129800
+],
+"fachadas": 0,
+"casas": 19,
+"calle": "Cerca de Pinete",
+"x": 7,
+"y": 14,
+"lugar": "Pinete"
+},
+{
+"id": "z5-13",
+"bbox": [
+691547,
+4129200,
+691847,
+4129500
+],
+"fachadas": 0,
+"casas": 10,
+"calle": "Cerca de Los Molinos",
+"x": 5,
+"y": 13,
+"lugar": "Los Molinos"
+},
+{
+"id": "z9-13",
+"bbox": [
+692747,
+4129200,
+693047,
+4129500
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de Pinete",
+"x": 9,
+"y": 13,
+"lugar": "Pinete"
+},
+{
+"id": "z4-12",
+"bbox": [
+691247,
+4128900,
+691547,
+4129200
+],
+"fachadas": 3,
+"casas": 38,
+"calle": "Camino de los Molinos",
+"x": 4,
+"y": 12,
+"lugar": "Los Molinos"
+},
+{
+"id": "z5-12",
+"bbox": [
+691547,
+4128900,
+691847,
+4129200
+],
+"fachadas": 5,
+"casas": 24,
+"calle": "Cerca de Los Molinos",
+"x": 5,
+"y": 12,
+"lugar": "Los Molinos"
+},
+{
+"id": "z6-12",
+"bbox": [
+691847,
+4128900,
+692147,
+4129200
+],
+"fachadas": 2,
+"casas": 15,
+"calle": "Cerca de Pinete",
+"x": 6,
+"y": 12,
+"lugar": "Pinete"
+},
+{
+"id": "z7-12",
+"bbox": [
+692147,
+4128900,
+692447,
+4129200
+],
+"fachadas": 1,
+"casas": 8,
+"calle": "Cerca de Pinete",
+"x": 7,
+"y": 12,
+"lugar": "Pinete"
+},
+{
+"id": "z10-12",
+"bbox": [
+693047,
+4128900,
+693347,
+4129200
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de Vispo",
+"x": 10,
+"y": 12,
+"lugar": "Vispo"
+},
+{
+"id": "z4-11",
+"bbox": [
+691247,
+4128600,
+691547,
+4128900
+],
+"fachadas": 1,
+"casas": 44,
+"calle": "Camino de los Molinos",
+"x": 4,
+"y": 11,
+"lugar": "Los Molinos"
+},
+{
+"id": "z8-11",
+"bbox": [
+692447,
+4128600,
+692747,
+4128900
+],
+"fachadas": 1,
+"casas": 13,
+"calle": "Camino de Pinete",
+"x": 8,
+"y": 11,
+"lugar": "Rendón"
+},
+{
+"id": "z10-11",
+"bbox": [
+693047,
+4128600,
+693347,
+4128900
+],
+"fachadas": 0,
+"casas": 11,
+"calle": "Cerca de Vispo",
+"x": 10,
+"y": 11,
+"lugar": "Vispo"
+},
+{
+"id": "z5-10",
+"bbox": [
+691547,
+4128300,
+691847,
+4128600
+],
+"fachadas": 7,
+"casas": 73,
+"calle": "Callejón Osario Callejón",
+"x": 5,
+"y": 10,
+"lugar": "Los Molinos"
+},
+{
+"id": "z8-10",
+"bbox": [
+692447,
+4128300,
+692747,
+4128600
+],
+"fachadas": 0,
+"casas": 40,
+"calle": "Cerca de Rendón",
+"x": 8,
+"y": 10,
+"lugar": "Rendón"
+},
+{
+"id": "z12-10",
+"bbox": [
+693647,
+4128300,
+693947,
+4128600
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Fuente Vieja",
+"x": 12,
+"y": 10,
+"lugar": "Fuente Vieja"
+},
+{
+"id": "z13-10",
+"bbox": [
+693947,
+4128300,
+694247,
+4128600
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Fuente Vieja",
+"x": 13,
+"y": 10,
+"lugar": "Fuente Vieja"
+},
+{
+"id": "z2-9",
+"bbox": [
+690647,
+4128000,
+690947,
+4128300
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de Núcleo Residencial Juan Ramón Jiménez",
+"x": 2,
+"y": 9,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
+},
+{
 "id": "z3-9",
 "bbox": [
 690947,
@@ -8,7 +263,11 @@
 4128300
 ],
 "fachadas": 39,
-"calle": "Calle Santa Fé"
+"casas": 69,
+"calle": "Calle Santa Fé",
+"x": 3,
+"y": 9,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z4-9",
@@ -19,7 +278,11 @@
 4128300
 ],
 "fachadas": 147,
-"calle": "Calle Graciosa"
+"casas": 323,
+"calle": "Calle Graciosa",
+"x": 4,
+"y": 9,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z5-9",
@@ -30,7 +293,11 @@
 4128300
 ],
 "fachadas": 306,
-"calle": "Calle Molinos"
+"casas": 618,
+"calle": "Calle Molinos",
+"x": 5,
+"y": 9,
+"lugar": "Moguer"
 },
 {
 "id": "z6-9",
@@ -41,7 +308,101 @@
 4128300
 ],
 "fachadas": 129,
-"calle": "Calle Nuestro Padre Jesús Nazareno"
+"casas": 255,
+"calle": "Calle Nuestro Padre Jesús Nazareno",
+"x": 6,
+"y": 9,
+"lugar": "Moguer"
+},
+{
+"id": "z7-9",
+"bbox": [
+692147,
+4128000,
+692447,
+4128300
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de Rendón",
+"x": 7,
+"y": 9,
+"lugar": "Rendón"
+},
+{
+"id": "z8-9",
+"bbox": [
+692447,
+4128000,
+692747,
+4128300
+],
+"fachadas": 0,
+"casas": 42,
+"calle": "Cerca de Rendón",
+"x": 8,
+"y": 9,
+"lugar": "Rendón"
+},
+{
+"id": "z9-9",
+"bbox": [
+692747,
+4128000,
+693047,
+4128300
+],
+"fachadas": 0,
+"casas": 18,
+"calle": "Cerca de El Monturrio",
+"x": 9,
+"y": 9,
+"lugar": "El Monturrio"
+},
+{
+"id": "z11-9",
+"bbox": [
+693347,
+4128000,
+693647,
+4128300
+],
+"fachadas": 0,
+"casas": 27,
+"calle": "Cerca de Fuente Vieja",
+"x": 11,
+"y": 9,
+"lugar": "Fuente Vieja"
+},
+{
+"id": "z12-9",
+"bbox": [
+693647,
+4128000,
+693947,
+4128300
+],
+"fachadas": 0,
+"casas": 20,
+"calle": "Cerca de Fuente Vieja",
+"x": 12,
+"y": 9,
+"lugar": "Fuente Vieja"
+},
+{
+"id": "z16-9",
+"bbox": [
+694847,
+4128000,
+695147,
+4128300
+],
+"fachadas": 0,
+"casas": 10,
+"calle": "Cerca de Mojafar",
+"x": 16,
+"y": 9,
+"lugar": "Mojafar"
 },
 {
 "id": "z2-8",
@@ -52,7 +413,11 @@
 4128000
 ],
 "fachadas": 39,
-"calle": "Barriada Tres Carabelas"
+"casas": 120,
+"calle": "Barriada Tres Carabelas",
+"x": 2,
+"y": 8,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z3-8",
@@ -63,7 +428,11 @@
 4128000
 ],
 "fachadas": 250,
-"calle": "Calle Ribera"
+"casas": 735,
+"calle": "Calle Ribera",
+"x": 3,
+"y": 8,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z4-8",
@@ -74,7 +443,11 @@
 4128000
 ],
 "fachadas": 250,
-"calle": "Calle Zenobia Camprubí"
+"casas": 582,
+"calle": "Calle Zenobia Camprubí",
+"x": 4,
+"y": 8,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z5-8",
@@ -85,7 +458,11 @@
 4128000
 ],
 "fachadas": 260,
-"calle": "Calle Santa Ángela de la Cruz"
+"casas": 659,
+"calle": "Calle Santa Ángela de la Cruz",
+"x": 5,
+"y": 8,
+"lugar": "Moguer"
 },
 {
 "id": "z6-8",
@@ -96,7 +473,116 @@
 4128000
 ],
 "fachadas": 276,
-"calle": "Calle San José"
+"casas": 567,
+"calle": "Calle San José",
+"x": 6,
+"y": 8,
+"lugar": "Moguer"
+},
+{
+"id": "z7-8",
+"bbox": [
+692147,
+4127700,
+692447,
+4128000
+],
+"fachadas": 4,
+"casas": 44,
+"calle": "Calle Almonte",
+"x": 7,
+"y": 8,
+"lugar": "Moguer"
+},
+{
+"id": "z8-8",
+"bbox": [
+692447,
+4127700,
+692747,
+4128000
+],
+"fachadas": 5,
+"casas": 19,
+"calle": "Cerca de El Monturrio",
+"x": 8,
+"y": 8,
+"lugar": "El Monturrio"
+},
+{
+"id": "z9-8",
+"bbox": [
+692747,
+4127700,
+693047,
+4128000
+],
+"fachadas": 1,
+"casas": 31,
+"calle": "Camino La Canorra",
+"x": 9,
+"y": 8,
+"lugar": "El Monturrio"
+},
+{
+"id": "z10-8",
+"bbox": [
+693047,
+4127700,
+693347,
+4128000
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de El Monturrio",
+"x": 10,
+"y": 8,
+"lugar": "El Monturrio"
+},
+{
+"id": "z11-8",
+"bbox": [
+693347,
+4127700,
+693647,
+4128000
+],
+"fachadas": 0,
+"casas": 17,
+"calle": "Cerca de El Monturrio",
+"x": 11,
+"y": 8,
+"lugar": "El Monturrio"
+},
+{
+"id": "z12-8",
+"bbox": [
+693647,
+4127700,
+693947,
+4128000
+],
+"fachadas": 0,
+"casas": 12,
+"calle": "Cerca de Fuente Vieja",
+"x": 12,
+"y": 8,
+"lugar": "Fuente Vieja"
+},
+{
+"id": "z15-8",
+"bbox": [
+694547,
+4127700,
+694847,
+4128000
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Pozo de la Canorra",
+"x": 15,
+"y": 8,
+"lugar": "Pozo de la Canorra"
 },
 {
 "id": "z3-7",
@@ -107,7 +593,11 @@
 4127700
 ],
 "fachadas": 46,
-"calle": "Avenida de España"
+"casas": 122,
+"calle": "Avenida de España",
+"x": 3,
+"y": 7,
+"lugar": "Núcleo Residencial Juan Ramón Jiménez"
 },
 {
 "id": "z4-7",
@@ -118,7 +608,11 @@
 4127700
 ],
 "fachadas": 274,
-"calle": "Calle Río"
+"casas": 495,
+"calle": "Calle Río",
+"x": 4,
+"y": 7,
+"lugar": "Nuevo Puntales"
 },
 {
 "id": "z5-7",
@@ -129,7 +623,11 @@
 4127700
 ],
 "fachadas": 368,
-"calle": "Calle Mercado"
+"casas": 751,
+"calle": "Calle Mercado",
+"x": 5,
+"y": 7,
+"lugar": "Moguer"
 },
 {
 "id": "z6-7",
@@ -140,7 +638,11 @@
 4127700
 ],
 "fachadas": 428,
-"calle": "Calle Picos"
+"casas": 1015,
+"calle": "Calle Picos",
+"x": 6,
+"y": 7,
+"lugar": "Moguer"
 },
 {
 "id": "z7-7",
@@ -151,7 +653,116 @@
 4127700
 ],
 "fachadas": 215,
-"calle": "Calle Eulalia Ruiz de Clavijo"
+"casas": 584,
+"calle": "Calle Eulalia Ruiz de Clavijo",
+"x": 7,
+"y": 7,
+"lugar": "Moguer"
+},
+{
+"id": "z8-7",
+"bbox": [
+692447,
+4127400,
+692747,
+4127700
+],
+"fachadas": 0,
+"casas": 11,
+"calle": "Cerca de El Monturrio",
+"x": 8,
+"y": 7,
+"lugar": "El Monturrio"
+},
+{
+"id": "z9-7",
+"bbox": [
+692747,
+4127400,
+693047,
+4127700
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de El Monturrio",
+"x": 9,
+"y": 7,
+"lugar": "El Monturrio"
+},
+{
+"id": "z10-7",
+"bbox": [
+693047,
+4127400,
+693347,
+4127700
+],
+"fachadas": 2,
+"casas": 17,
+"calle": "Cerca de El Monturrio",
+"x": 10,
+"y": 7,
+"lugar": "El Monturrio"
+},
+{
+"id": "z12-7",
+"bbox": [
+693647,
+4127400,
+693947,
+4127700
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de Valle Alegre",
+"x": 12,
+"y": 7,
+"lugar": "Valle Alegre"
+},
+{
+"id": "z14-7",
+"bbox": [
+694247,
+4127400,
+694547,
+4127700
+],
+"fachadas": 6,
+"casas": 49,
+"calle": "Cerca de Pozo de la Canorra",
+"x": 14,
+"y": 7,
+"lugar": "Pozo de la Canorra"
+},
+{
+"id": "z15-7",
+"bbox": [
+694547,
+4127400,
+694847,
+4127700
+],
+"fachadas": 0,
+"casas": 16,
+"calle": "Cerca de Pozo de la Canorra",
+"x": 15,
+"y": 7,
+"lugar": "Pozo de la Canorra"
+},
+{
+"id": "z3-6",
+"bbox": [
+690947,
+4127100,
+691247,
+4127400
+],
+"fachadas": 2,
+"casas": 12,
+"calle": "Calle Belice",
+"x": 3,
+"y": 6,
+"lugar": "Urbanización El Pozuelo"
 },
 {
 "id": "z4-6",
@@ -162,7 +773,11 @@
 4127400
 ],
 "fachadas": 176,
-"calle": "Calle Niebla"
+"casas": 401,
+"calle": "Calle Niebla",
+"x": 4,
+"y": 6,
+"lugar": "Barriada del Castillo"
 },
 {
 "id": "z5-6",
@@ -173,7 +788,11 @@
 4127400
 ],
 "fachadas": 317,
-"calle": "Calle Angustias"
+"casas": 576,
+"calle": "Calle Angustias",
+"x": 5,
+"y": 6,
+"lugar": "Moguer"
 },
 {
 "id": "z6-6",
@@ -184,7 +803,11 @@
 4127400
 ],
 "fachadas": 403,
-"calle": "Calle Fuentes"
+"casas": 812,
+"calle": "Calle Fuentes",
+"x": 6,
+"y": 6,
+"lugar": "Moguer"
 },
 {
 "id": "z7-6",
@@ -195,7 +818,161 @@
 4127400
 ],
 "fachadas": 68,
-"calle": "Calle Aracena"
+"casas": 229,
+"calle": "Calle Aracena",
+"x": 7,
+"y": 6,
+"lugar": "Moguer"
+},
+{
+"id": "z8-6",
+"bbox": [
+692447,
+4127100,
+692747,
+4127400
+],
+"fachadas": 0,
+"casas": 44,
+"calle": "Cerca de Valle Alegre",
+"x": 8,
+"y": 6,
+"lugar": "Valle Alegre"
+},
+{
+"id": "z9-6",
+"bbox": [
+692747,
+4127100,
+693047,
+4127400
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de Valle Alegre",
+"x": 9,
+"y": 6,
+"lugar": "Valle Alegre"
+},
+{
+"id": "z11-6",
+"bbox": [
+693347,
+4127100,
+693647,
+4127400
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de Valle Alegre",
+"x": 11,
+"y": 6,
+"lugar": "Valle Alegre"
+},
+{
+"id": "z12-6",
+"bbox": [
+693647,
+4127100,
+693947,
+4127400
+],
+"fachadas": 0,
+"casas": 27,
+"calle": "Cerca de Valle Alegre",
+"x": 12,
+"y": 6,
+"lugar": "Valle Alegre"
+},
+{
+"id": "z13-6",
+"bbox": [
+693947,
+4127100,
+694247,
+4127400
+],
+"fachadas": 0,
+"casas": 31,
+"calle": "Cerca de La Cañaleta",
+"x": 13,
+"y": 6,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z14-6",
+"bbox": [
+694247,
+4127100,
+694547,
+4127400
+],
+"fachadas": 4,
+"casas": 29,
+"calle": "Cerca de La Cañaleta",
+"x": 14,
+"y": 6,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z16-6",
+"bbox": [
+694847,
+4127100,
+695147,
+4127400
+],
+"fachadas": 1,
+"casas": 11,
+"calle": "Cerca de La Cañaleta",
+"x": 16,
+"y": 6,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z3-5",
+"bbox": [
+690947,
+4126800,
+691247,
+4127100
+],
+"fachadas": 10,
+"casas": 71,
+"calle": "Calle Noria",
+"x": 3,
+"y": 5,
+"lugar": "Urbanización El Pozuelo"
+},
+{
+"id": "z4-5",
+"bbox": [
+691247,
+4126800,
+691547,
+4127100
+],
+"fachadas": 7,
+"casas": 11,
+"calle": "Calle Bodegueros",
+"x": 4,
+"y": 5,
+"lugar": "Chorrito Nato"
+},
+{
+"id": "z5-5",
+"bbox": [
+691547,
+4126800,
+691847,
+4127100
+],
+"fachadas": 7,
+"casas": 13,
+"calle": "Calle Washington Irving",
+"x": 5,
+"y": 5,
+"lugar": "Chorrito Nato"
 },
 {
 "id": "z6-5",
@@ -206,6 +983,970 @@
 4127100
 ],
 "fachadas": 65,
-"calle": "Calle Almirante"
+"casas": 147,
+"calle": "Calle Almirante",
+"x": 6,
+"y": 5,
+"lugar": "Moguer"
+},
+{
+"id": "z7-5",
+"bbox": [
+692147,
+4126800,
+692447,
+4127100
+],
+"fachadas": 5,
+"casas": 36,
+"calle": "Calle Nogal",
+"x": 7,
+"y": 5,
+"lugar": "Moguer"
+},
+{
+"id": "z8-5",
+"bbox": [
+692447,
+4126800,
+692747,
+4127100
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de Siete Puertas",
+"x": 8,
+"y": 5,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z9-5",
+"bbox": [
+692747,
+4126800,
+693047,
+4127100
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de Siete Puertas",
+"x": 9,
+"y": 5,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z10-5",
+"bbox": [
+693047,
+4126800,
+693347,
+4127100
+],
+"fachadas": 0,
+"casas": 21,
+"calle": "Cerca de Siete Puertas",
+"x": 10,
+"y": 5,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z11-5",
+"bbox": [
+693347,
+4126800,
+693647,
+4127100
+],
+"fachadas": 1,
+"casas": 57,
+"calle": "Camino de Montemayor",
+"x": 11,
+"y": 5,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z12-5",
+"bbox": [
+693647,
+4126800,
+693947,
+4127100
+],
+"fachadas": 4,
+"casas": 120,
+"calle": "Camino de Montemayor",
+"x": 12,
+"y": 5,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z13-5",
+"bbox": [
+693947,
+4126800,
+694247,
+4127100
+],
+"fachadas": 2,
+"casas": 80,
+"calle": "Cerca de La Cañaleta",
+"x": 13,
+"y": 5,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z14-5",
+"bbox": [
+694247,
+4126800,
+694547,
+4127100
+],
+"fachadas": 1,
+"casas": 23,
+"calle": "Cerca de La Cañaleta",
+"x": 14,
+"y": 5,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z15-5",
+"bbox": [
+694547,
+4126800,
+694847,
+4127100
+],
+"fachadas": 1,
+"casas": 5,
+"calle": "Cerca de La Cañaleta",
+"x": 15,
+"y": 5,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z1-4",
+"bbox": [
+690347,
+4126500,
+690647,
+4126800
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de El Alviguillo",
+"x": 1,
+"y": 4,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z2-4",
+"bbox": [
+690647,
+4126500,
+690947,
+4126800
+],
+"fachadas": 1,
+"casas": 7,
+"calle": "Camino de Santa Marisma",
+"x": 2,
+"y": 4,
+"lugar": "Urbanización El Pozuelo"
+},
+{
+"id": "z3-4",
+"bbox": [
+690947,
+4126500,
+691247,
+4126800
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de Chorrito Nato",
+"x": 3,
+"y": 4,
+"lugar": "Chorrito Nato"
+},
+{
+"id": "z6-4",
+"bbox": [
+691847,
+4126500,
+692147,
+4126800
+],
+"fachadas": 0,
+"casas": 15,
+"calle": "Cerca de Chorrito Nato",
+"x": 6,
+"y": 4,
+"lugar": "Chorrito Nato"
+},
+{
+"id": "z7-4",
+"bbox": [
+692147,
+4126500,
+692447,
+4126800
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de El Remolino",
+"x": 7,
+"y": 4,
+"lugar": "El Remolino"
+},
+{
+"id": "z8-4",
+"bbox": [
+692447,
+4126500,
+692747,
+4126800
+],
+"fachadas": 0,
+"casas": 12,
+"calle": "Cerca de El Remolino",
+"x": 8,
+"y": 4,
+"lugar": "El Remolino"
+},
+{
+"id": "z9-4",
+"bbox": [
+692747,
+4126500,
+693047,
+4126800
+],
+"fachadas": 2,
+"casas": 13,
+"calle": "Cerca de Siete Puertas",
+"x": 9,
+"y": 4,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z10-4",
+"bbox": [
+693047,
+4126500,
+693347,
+4126800
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de Siete Puertas",
+"x": 10,
+"y": 4,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z11-4",
+"bbox": [
+693347,
+4126500,
+693647,
+4126800
+],
+"fachadas": 9,
+"casas": 64,
+"calle": "Cerca de Siete Puertas",
+"x": 11,
+"y": 4,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z12-4",
+"bbox": [
+693647,
+4126500,
+693947,
+4126800
+],
+"fachadas": 1,
+"casas": 10,
+"calle": "Cerca de Siete Puertas",
+"x": 12,
+"y": 4,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z13-4",
+"bbox": [
+693947,
+4126500,
+694247,
+4126800
+],
+"fachadas": 0,
+"casas": 24,
+"calle": "Cerca de La Cañaleta",
+"x": 13,
+"y": 4,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z14-4",
+"bbox": [
+694247,
+4126500,
+694547,
+4126800
+],
+"fachadas": 0,
+"casas": 23,
+"calle": "Cerca de La Cañaleta",
+"x": 14,
+"y": 4,
+"lugar": "La Cañaleta"
+},
+{
+"id": "z1-3",
+"bbox": [
+690347,
+4126200,
+690647,
+4126500
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de El Alviguillo",
+"x": 1,
+"y": 3,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z2-3",
+"bbox": [
+690647,
+4126200,
+690947,
+4126500
+],
+"fachadas": 0,
+"casas": 12,
+"calle": "Cerca de El Alviguillo",
+"x": 2,
+"y": 3,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z3-3",
+"bbox": [
+690947,
+4126200,
+691247,
+4126500
+],
+"fachadas": 1,
+"casas": 9,
+"calle": "Cerca de Vallijuelo",
+"x": 3,
+"y": 3,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z4-3",
+"bbox": [
+691247,
+4126200,
+691547,
+4126500
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de Vallijuelo",
+"x": 4,
+"y": 3,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z5-3",
+"bbox": [
+691547,
+4126200,
+691847,
+4126500
+],
+"fachadas": 1,
+"casas": 22,
+"calle": "Cerca de Vallijuelo",
+"x": 5,
+"y": 3,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z8-3",
+"bbox": [
+692447,
+4126200,
+692747,
+4126500
+],
+"fachadas": 1,
+"casas": 49,
+"calle": "Cerca de El Remolino",
+"x": 8,
+"y": 3,
+"lugar": "El Remolino"
+},
+{
+"id": "z9-3",
+"bbox": [
+692747,
+4126200,
+693047,
+4126500
+],
+"fachadas": 0,
+"casas": 15,
+"calle": "Cerca de El Remolino",
+"x": 9,
+"y": 3,
+"lugar": "El Remolino"
+},
+{
+"id": "z10-3",
+"bbox": [
+693047,
+4126200,
+693347,
+4126500
+],
+"fachadas": 2,
+"casas": 11,
+"calle": "Cerca de Siete Puertas",
+"x": 10,
+"y": 3,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z11-3",
+"bbox": [
+693347,
+4126200,
+693647,
+4126500
+],
+"fachadas": 5,
+"casas": 42,
+"calle": "Cerca de Siete Puertas",
+"x": 11,
+"y": 3,
+"lugar": "Siete Puertas"
+},
+{
+"id": "z15-3",
+"bbox": [
+694547,
+4126200,
+694847,
+4126500
+],
+"fachadas": 4,
+"casas": 5,
+"calle": "Cerca de La Cruz de los Arenales",
+"x": 15,
+"y": 3,
+"lugar": "La Cruz de los Arenales"
+},
+{
+"id": "z-1-2",
+"bbox": [
+689747,
+4125900,
+690047,
+4126200
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de El Alviguillo",
+"x": -1,
+"y": 2,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z1-2",
+"bbox": [
+690347,
+4125900,
+690647,
+4126200
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de El Alviguillo",
+"x": 1,
+"y": 2,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z2-2",
+"bbox": [
+690647,
+4125900,
+690947,
+4126200
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de El Alviguillo",
+"x": 2,
+"y": 2,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z4-2",
+"bbox": [
+691247,
+4125900,
+691547,
+4126200
+],
+"fachadas": 2,
+"casas": 10,
+"calle": "Cerca de Vallijuelo",
+"x": 4,
+"y": 2,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z5-2",
+"bbox": [
+691547,
+4125900,
+691847,
+4126200
+],
+"fachadas": 0,
+"casas": 31,
+"calle": "Cerca de Vallijuelo",
+"x": 5,
+"y": 2,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z6-2",
+"bbox": [
+691847,
+4125900,
+692147,
+4126200
+],
+"fachadas": 0,
+"casas": 10,
+"calle": "Cerca de Vallijuelo",
+"x": 6,
+"y": 2,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z7-2",
+"bbox": [
+692147,
+4125900,
+692447,
+4126200
+],
+"fachadas": 0,
+"casas": 14,
+"calle": "Cerca de El Remolino",
+"x": 7,
+"y": 2,
+"lugar": "El Remolino"
+},
+{
+"id": "z8-2",
+"bbox": [
+692447,
+4125900,
+692747,
+4126200
+],
+"fachadas": 0,
+"casas": 14,
+"calle": "Cerca de El Remolino",
+"x": 8,
+"y": 2,
+"lugar": "El Remolino"
+},
+{
+"id": "z9-2",
+"bbox": [
+692747,
+4125900,
+693047,
+4126200
+],
+"fachadas": 0,
+"casas": 5,
+"calle": "Cerca de El Remolino",
+"x": 9,
+"y": 2,
+"lugar": "El Remolino"
+},
+{
+"id": "z10-2",
+"bbox": [
+693047,
+4125900,
+693347,
+4126200
+],
+"fachadas": 0,
+"casas": 18,
+"calle": "Cerca de El Algarrobito",
+"x": 10,
+"y": 2,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z15-2",
+"bbox": [
+694547,
+4125900,
+694847,
+4126200
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de La Cruz de los Arenales",
+"x": 15,
+"y": 2,
+"lugar": "La Cruz de los Arenales"
+},
+{
+"id": "z0-1",
+"bbox": [
+690047,
+4125600,
+690347,
+4125900
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de El Alviguillo",
+"x": 0,
+"y": 1,
+"lugar": "El Alviguillo"
+},
+{
+"id": "z1-1",
+"bbox": [
+690347,
+4125600,
+690647,
+4125900
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Las Cañas",
+"x": 1,
+"y": 1,
+"lugar": "Las Cañas"
+},
+{
+"id": "z2-1",
+"bbox": [
+690647,
+4125600,
+690947,
+4125900
+],
+"fachadas": 0,
+"casas": 16,
+"calle": "Cerca de Las Cañas",
+"x": 2,
+"y": 1,
+"lugar": "Las Cañas"
+},
+{
+"id": "z4-1",
+"bbox": [
+691247,
+4125600,
+691547,
+4125900
+],
+"fachadas": 1,
+"casas": 22,
+"calle": "Cerca de Vallijuelo",
+"x": 4,
+"y": 1,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z5-1",
+"bbox": [
+691547,
+4125600,
+691847,
+4125900
+],
+"fachadas": 1,
+"casas": 9,
+"calle": "Cerca de Vallijuelo",
+"x": 5,
+"y": 1,
+"lugar": "Vallijuelo"
+},
+{
+"id": "z8-1",
+"bbox": [
+692447,
+4125600,
+692747,
+4125900
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Altos de Coín",
+"x": 8,
+"y": 1,
+"lugar": "Altos de Coín"
+},
+{
+"id": "z9-1",
+"bbox": [
+692747,
+4125600,
+693047,
+4125900
+],
+"fachadas": 1,
+"casas": 76,
+"calle": "Calle Camino de la Dehesa",
+"x": 9,
+"y": 1,
+"lugar": "Altos de Coín"
+},
+{
+"id": "z10-1",
+"bbox": [
+693047,
+4125600,
+693347,
+4125900
+],
+"fachadas": 6,
+"casas": 39,
+"calle": "Calle Solana",
+"x": 10,
+"y": 1,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z11-1",
+"bbox": [
+693347,
+4125600,
+693647,
+4125900
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de El Algarrobito",
+"x": 11,
+"y": 1,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z14-1",
+"bbox": [
+694247,
+4125600,
+694547,
+4125900
+],
+"fachadas": 1,
+"casas": 6,
+"calle": "Cerca de La Cruz de los Arenales",
+"x": 14,
+"y": 1,
+"lugar": "La Cruz de los Arenales"
+},
+{
+"id": "z-1-0",
+"bbox": [
+689747,
+4125300,
+690047,
+4125600
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Afueras",
+"x": -1,
+"y": 0,
+"lugar": ""
+},
+{
+"id": "z0-0",
+"bbox": [
+690047,
+4125300,
+690347,
+4125600
+],
+"fachadas": 0,
+"casas": 18,
+"calle": "Cerca de Las Cañas",
+"x": 0,
+"y": 0,
+"lugar": "Las Cañas"
+},
+{
+"id": "z1-0",
+"bbox": [
+690347,
+4125300,
+690647,
+4125600
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Las Cañas",
+"x": 1,
+"y": 0,
+"lugar": "Las Cañas"
+},
+{
+"id": "z3-0",
+"bbox": [
+690947,
+4125300,
+691247,
+4125600
+],
+"fachadas": 0,
+"casas": 9,
+"calle": "Cerca de Las Cañas",
+"x": 3,
+"y": 0,
+"lugar": "Las Cañas"
+},
+{
+"id": "z4-0",
+"bbox": [
+691247,
+4125300,
+691547,
+4125600
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Las Cañas",
+"x": 4,
+"y": 0,
+"lugar": "Las Cañas"
+},
+{
+"id": "z5-0",
+"bbox": [
+691547,
+4125300,
+691847,
+4125600
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de Las Murtas",
+"x": 5,
+"y": 0,
+"lugar": "Las Murtas"
+},
+{
+"id": "z6-0",
+"bbox": [
+691847,
+4125300,
+692147,
+4125600
+],
+"fachadas": 5,
+"casas": 16,
+"calle": "Cerca de Las Murtas",
+"x": 6,
+"y": 0,
+"lugar": "Las Murtas"
+},
+{
+"id": "z10-0",
+"bbox": [
+693047,
+4125300,
+693347,
+4125600
+],
+"fachadas": 5,
+"casas": 25,
+"calle": "Calle Cañada",
+"x": 10,
+"y": 0,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z11-0",
+"bbox": [
+693347,
+4125300,
+693647,
+4125600
+],
+"fachadas": 0,
+"casas": 21,
+"calle": "Cerca de El Algarrobito",
+"x": 11,
+"y": 0,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z12-0",
+"bbox": [
+693647,
+4125300,
+693947,
+4125600
+],
+"fachadas": 0,
+"casas": 7,
+"calle": "Cerca de El Algarrobito",
+"x": 12,
+"y": 0,
+"lugar": "El Algarrobito"
+},
+{
+"id": "z3--1",
+"bbox": [
+690947,
+4125000,
+691247,
+4125300
+],
+"fachadas": 0,
+"casas": 6,
+"calle": "Cerca de Las Cañas",
+"x": 3,
+"y": -1,
+"lugar": "Las Cañas"
+},
+{
+"id": "z11--1",
+"bbox": [
+693347,
+4125000,
+693647,
+4125300
+],
+"fachadas": 0,
+"casas": 8,
+"calle": "Cerca de El Algarrobito",
+"x": 11,
+"y": -1,
+"lugar": "El Algarrobito"
 }
 ]

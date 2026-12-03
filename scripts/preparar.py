@@ -32,9 +32,11 @@ FACHADA_TIPOS = ('residential', 'tertiary', 'primary', 'secondary', 'unclassifie
 ASFALTO = ('primary', 'secondary', 'trunk', 'primary_link')
 
 # --- relieve: rejilla de 2 m del MDT02
-mdt = rasterio.open(os.path.join(DAT, 'mdt02_moguer.tif'))
+mdt = rasterio.open(os.path.join(DAT, 'mdt02.tif'))       # la hoja 1000 entera (el recorte no llega al este)
 win = rasterio.windows.from_bounds(E0, N0, E1, N1, mdt.transform)
-Z = mdt.read(1, window=win).astype(float)          # filas de norte a sur
+Z = mdt.read(1, window=win, boundless=True, fill_value=mdt.nodata).astype(float)   # filas de norte a sur
+if (Z == mdt.nodata).any():                     # fuera de la hoja (al oeste): la cota media de lo que sí hay
+    Z[Z == mdt.nodata] = np.median(Z[Z != mdt.nodata]) if (Z != mdt.nodata).any() else 0
 ny, nx = Z.shape
 def cota(e, n):
     fx = (e - E0) / 2 - .5; fy = (N1 - n) / 2 - .5

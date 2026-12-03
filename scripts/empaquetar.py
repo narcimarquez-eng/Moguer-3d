@@ -25,3 +25,16 @@ for z in zonas:
         json.dump(datos, open(os.path.join(RAIZ, z, nombre), 'w'), separators=(',', ':'))
     tam = lambda n: os.path.getsize(os.path.join(RAIZ, z, n)) / 1e6
     print(z, f"fotos {tam('fotos.json'):.1f} MB, comparar {tam('fotos_foto.json'):.1f} MB, catastro {tam('fotos_orig.json'):.1f} MB")
+
+# --- tres archivos por zona (la página admite como mucho 512): base.json (escena, ortofoto y suelos: lo que
+# se usa también para las zonas vecinas), detalle.json (balcones y fotos de fachada) y extra.json (fotos para
+# comparar y del Catastro, que se piden cuando hacen falta)
+for z in zonas:
+    d = os.path.join(RAIZ, z)
+    L = lambda n: json.load(open(os.path.join(d, n)))
+    base = {'escena': L('escena.json'), 'suelos': L('suelos.json'),
+            'orto': base64.b64encode(open(os.path.join(d, 'orto.jpg'), 'rb').read()).decode()}
+    det = {'elementos': L('elementos.glb.json'), 'fotos': L('fotos.json')}
+    ext = {'comparar': L('fotos_foto.json'), 'orig': L('fotos_orig.json')}
+    for n, o in (('base.json', base), ('detalle.json', det), ('extra.json', ext)):
+        json.dump(o, open(os.path.join(d, n), 'w'), separators=(',', ':'))
