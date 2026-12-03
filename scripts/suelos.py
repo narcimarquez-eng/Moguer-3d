@@ -90,6 +90,7 @@ def anchos(linea, casas_poly, paso=4.0, maximo=12.0):
                 if c.intersects(rayo):
                     d = min(d, Point(p.x, p.y).distance(c.intersection(rayo)))
             lista.append(d)
+    if not izq: return 5.0, 0.0                  # calle más corta que un paso: ancho corriente
     a, b = float(np.median(izq)), float(np.median(der))
     if a >= maximo and b >= maximo: return 6.0, 0.0
     if a >= maximo: a = min(b, 4.0)

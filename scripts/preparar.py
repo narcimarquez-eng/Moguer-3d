@@ -28,7 +28,7 @@ E0, N0, E1, N1 = Z0 - MARGEN, ZN0 - MARGEN, Z1 + MARGEN, ZN1 + MARGEN   # con ma
 CX, CY = (E0 + E1) / 2, (N0 + N1) / 2
 ANDALUCIA = 'Calle Andalucía'
 FACHADA_TIPOS = ('residential', 'tertiary', 'primary', 'secondary', 'unclassified', 'pedestrian', 'living_street',
-                 'service', 'tertiary_link', 'primary_link', 'trunk')
+                 'service', 'tertiary_link', 'primary_link', 'trunk', 'track')
 ASFALTO = ('primary', 'secondary', 'trunk', 'primary_link')
 
 # --- relieve: rejilla de 2 m del MDT02
@@ -345,9 +345,10 @@ json.dump({'gz': base64.b64encode(gzip.compress(open(os.path.join(OUT, 'elemento
 print('elementos:', cuenta, '·', len(malla.faces), 'triángulos')
 # ortofoto PNOA del recuadro con margen, a 25 cm
 fo = os.path.join(DAT, 'orto', ZONA + '.jpg'); os.makedirs(os.path.dirname(fo), exist_ok=True)
+PXM = 4 if ZZ.get('fachadas', 0) >= 25 else 2       # las zonas de las afueras, con la ortofoto a 50 cm
 if not os.path.exists(fo):
     url = ('https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage'
-           f'&STYLES=&CRS=EPSG:25829&BBOX={E0},{N0},{E1},{N1}&WIDTH={int((E1 - E0) * 4)}&HEIGHT={int((N1 - N0) * 4)}&FORMAT=image/jpeg')
+           f'&STYLES=&CRS=EPSG:25829&BBOX={E0},{N0},{E1},{N1}&WIDTH={int((E1 - E0) * PXM)}&HEIGHT={int((N1 - N0) * PXM)}&FORMAT=image/jpeg')
     import time
     for intento in range(4):                      # el IGN a veces devuelve un 502: se reintenta
         try:
@@ -356,5 +357,5 @@ if not os.path.exists(fo):
         except Exception as e:
             print('ortofoto: reintento', intento + 1, e)
         time.sleep(10 * (intento + 1))
-Image.open(fo).save(os.path.join(OUT, 'orto.jpg'), quality=82)
+Image.open(fo).save(os.path.join(OUT, 'orto.jpg'), quality=78)
 print(ZONA, len(casas), 'partes de casa,', n_fach, 'fachadas; rejilla', nx, 'x', ny)
