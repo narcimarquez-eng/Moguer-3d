@@ -10,7 +10,8 @@ Para rehacerlo todo:
 
 1. `scripts/descargar_fotos.py refs.json fotos/`: baja las fotos de fachada, una por segundo (se puede cortar y volver a lanzar).
 2. `scripts/preparar_todo.py 4`: prepara las 19 zonas, 4 a la vez (`scripts/preparar.py <zona>` hace una). Es el proceso de la calle Andalucía generalizado: cada parcela va a la calle de su fachada más larga, las esquinas se parten entre calles cualesquiera, las casas sin foto llevan una fachada tipo, y el suelo es el dibujo de cuadrados en la calle Andalucía, asfalto en las carreteras y adoquín en el resto. La salida va a `demo/zonas/<zona>/`, que no se guarda en el repositorio.
-3. `scripts/empaquetar.py`: comprime las fotos y junta cada zona en tres archivos (`base.json`: escena, ortofoto y suelos; `detalle.json`: balcones y fotos de fachada; `extra.json`: fotos para comparar y del editor), para que el pueblo entero quepa en una página (256 MB y 512 archivos como mucho).
+3. `scripts/fondo.py`: el fondo de todo el recuadro (relieve cada 10 m con la ortofoto y las casas sueltas de las casillas que no son zona), que el visor dibuja por debajo de las zonas para que no queden huecos entre ellas.
+4. `scripts/empaquetar.py`: comprime las fotos y junta cada zona en tres archivos (`base.json`: escena, ortofoto y suelos; `detalle.json`: balcones y fotos de fachada; `extra.json`: fotos para comparar y del editor), para que el pueblo entero quepa en una página (256 MB y 512 archivos como mucho).
 
 ## Prueba: calle Andalucía
 

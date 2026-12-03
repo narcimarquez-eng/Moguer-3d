@@ -119,7 +119,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9cc3e6);
-scene.fog = new THREE.Fog(0xb9d2e8, 250, 700);
+scene.fog = new THREE.Fog(0xb9d2e8, 350, 1800);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 3000);
 scene.add(new THREE.HemisphereLight(0xeef5ff, 0xb0a080, 2.1));
 const sol = new THREE.DirectionalLight(0xfff3e0, 2.0);
@@ -691,6 +691,37 @@ total();
 })();
 if (qs.get('editar')) { $('#bEditar').click(); abrir(+qs.get('editar')); }
 
+// ---------- fondo de todo el recuadro (scripts/fondo.py): relieve cada 10 m con la ortofoto y las casas sueltas de
+// las casillas que no son zona. Va algo más bajo que las zonas, para que no asome por encima.
+async function cargarFondo() {
+  try {
+    const F = await (await fetch('fondo.json')).json();
+    const [CX, CY] = esc.origen_utm, [E0, N0, E1, N1] = F.utm, { nx, ny, paso, z: Z } = F;
+    const of = await tex(b64url(F.orto, 'image/jpeg'));
+    const g = new THREE.PlaneGeometry((nx - 1) * paso, (ny - 1) * paso, nx - 1, ny - 1); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let k = 0; k < p.count; k++) {
+      const i = k % nx, j = Math.floor(k / nx), E = E0 + (i + .5) * paso, N = N1 - (j + .5) * paso;
+      p.setXYZ(k, E - CX, Z[j * nx + i] - 1.2, -(N - CY));
+      uv.setXY(k, (E - E0) / (E1 - E0), (N - N0) / (N1 - N0));
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: of })); m.receiveShadow = true; scene.add(m);
+    const W = { pos: [], col: [] }, col = new THREE.Color(0xf2eee4).toArray();
+    for (const c of F.sueltas) {
+      const r = c.r.map(([E, N]) => [E - CX, -(N - CY)]);
+      for (let k = 0; k < r.length; k++) quad(W, r[k], r[(k + 1) % r.length], c.b - 1.5, c.b + c.h, col);
+      const sg = new THREE.ShapeGeometry(new THREE.Shape(r.map(([x, zz]) => new THREE.Vector2(x, -zz))));
+      const sp = sg.attributes.position;
+      for (const i of sg.index.array) { W.pos.push(sp.getX(i), c.b + c.h, -sp.getY(i)); W.col.push(...new THREE.Color(0xc9b8a4).toArray()); }
+    }
+    const gw = new THREE.BufferGeometry();
+    gw.setAttribute('position', new THREE.Float32BufferAttribute(W.pos, 3)); gw.setAttribute('color', new THREE.Float32BufferAttribute(W.col, 3));
+    gw.computeVertexNormals();
+    const mw = new THREE.Mesh(gw, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); mw.castShadow = true; scene.add(mw);
+  } catch (err) { console.warn('sin fondo', err); }
+}
+
 // ---------- zonas de alrededor: las 8 vecinas, más sencillas (relieve con su ortofoto y casas con su color),
 // para que el pueblo se vea seguido. Se cargan después de la zona, sin parar la página.
 async function cargarVecinas() {
@@ -788,7 +819,7 @@ function marco(ahora) {
 }
 $('#carga').remove();
 window.listo = true;
-if (!qs.get('solo')) cargarVecinas();
+if (!qs.get('solo')) { cargarFondo(); cargarVecinas(); }
 requestAnimationFrame(marco);
 </script>
 </body>
