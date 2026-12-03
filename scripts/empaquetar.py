@@ -16,10 +16,10 @@ for z in zonas:
         return base64.b64encode(buf.getvalue()).decode()
     for f in sorted(glob.glob(os.path.join(d, '*.webp'))):
         n = os.path.basename(f)
-        if n.endswith('.foto.webp'): com[n[:-10]] = webp(f, 55, 512)
+        if n.endswith('.foto.webp'): com[n[:-10]] = webp(f, 50, 400)
         else: fot[n[:-5]] = webp(f, 72, 900)
     for f in sorted(glob.glob(os.path.join(d, 'orig', '*.jpg'))):
-        im = Image.open(f).convert('RGB'); im.thumbnail((320, 320)); buf = io.BytesIO(); im.save(buf, 'JPEG', quality=55)
+        im = Image.open(f).convert('RGB'); im.thumbnail((256, 256)); buf = io.BytesIO(); im.save(buf, 'JPEG', quality=48)
         ori[os.path.basename(f)[:-4]] = base64.b64encode(buf.getvalue()).decode()
     for nombre, datos in (('fotos.json', fot), ('fotos_foto.json', com), ('fotos_orig.json', ori)):
         json.dump(datos, open(os.path.join(RAIZ, z, nombre), 'w'), separators=(',', ':'))
