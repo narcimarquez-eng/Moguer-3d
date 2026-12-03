@@ -758,7 +758,9 @@ async function cargarIglesia() {
     const [CX, CY] = esc.origen_utm, x = I.utm[0] - CX, zz = -(I.utm[1] - CY);
     if (Math.hypot(x, zz) > 700) return;                          // lejos de esta zona
     const bin = Uint8Array.from(atob(I.glb), ch => ch.charCodeAt(0)).buffer;
-    const g = await new GLTFLoader().parseAsync(bin, '');
+    // sin createImageBitmap, el cargador usa <img> para las texturas (el visor de Claude no deja pedir blob: con fetch)
+    const cib = window.createImageBitmap; window.createImageBitmap = undefined;
+    let g; try { g = await new GLTFLoader().parseAsync(bin, ''); } finally { window.createImageBitmap = cib; }
     g.scene.traverse(o => { if (o.name && I.ocultar.some(p => o.name.startsWith(p))) o.visible = false; if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     g.scene.position.set(-I.centro_modelo[0], -I.centro_modelo[1], -I.centro_modelo[2]);
     const grupo = new THREE.Group(); grupo.add(g.scene);
