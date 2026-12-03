@@ -64,7 +64,7 @@ arbol_calles = STRtree([c['ls'] for c in de_fachada])
 
 # --- fotos: enderezadas de frente (scripts/enderezar.py), con su proporción y sus colores
 sys.path.insert(0, os.path.dirname(__file__))
-from enderezar import enderezar, esquina
+from enderezar import enderezar, esquina, arista_esquina
 from zonas import zonas
 from elementos import detectar, construir, borrar_barandillas, tapar, zocalo_saliente, zocalo_3d
 from sintetica import nitidez, nitidez_bordes, pintar, fachada_tipo, zocalo_de_foto, cal_de_foto, simular
@@ -209,6 +209,7 @@ def aristas_a(partes_ring, Lc, holgura=1.5):
 def poner_fachada(clave, ref, segs, normales, c0, tam):
     """Reparte la fachada clave entre sus partes, calcula repeticiones y construye sus elementos en 3D."""
     global n_fach, piezas
+    if not segs: return
     fotos[clave] = tam
     todos = [t[1] for t in segs]
     total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in todos)
@@ -249,6 +250,7 @@ def poner_fachada(clave, ref, segs, normales, c0, tam):
 
 
 esquinas = {}
+esquinas_tipo = {}
 for ref, partes_P in por_ref.items():
     # las calles a las que da la parcela y cuánta fachada tiene a cada una
     cand = []
@@ -271,16 +273,36 @@ for ref, partes_P in por_ref.items():
     cand.sort(key=lambda c_: -c_[0])
     lonA, nombreA, segsA, normA, angA, clA = cand[0]
     c0 = min(((P.distance(clA['ls']), c) for P, c, _ in partes_P), key=lambda q: q[0])[1]
-    otras_c = [c_ for c_ in cand[1:] if c_[1] != nombreA and c_[0] >= 6
-               and abs((c_[4] - angA + 90) % 180 - 90) > 30]      # otra calle, que dobla la esquina
-    mejor = None
-    if otras_c:
-        mejor = otras_c[0]
-        # a dos calles laterales en direcciones distintas (final de manzana): no se sabe qué esquina sale
-        if any(abs((c_[4] - mejor[4] + 90) % 180 - 90) > 30 for c_ in otras_c[1:]): mejor = None
+    # Esquina por el plano: otra calle que dobla (más de 30° con la principal) con 2,5 m o más de fachada,
+    # aunque se llame igual o no tenga nombre. Con tres calles (final de manzana) la foto se reparte con la
+    # más larga de las otras; el resto de lados a la calle llevan fachada tipo con los colores de la casa.
+    otras_c = [c_ for c_ in cand[1:] if c_[0] >= 2.5 and abs((c_[4] - angA + 90) % 180 - 90) > 30]
+    mejor = otras_c[0] if otras_c else None
     src_f = os.path.join(DAT, 'fotos', ref + '.jpg')
-    esq = esquina(src_f) if mejor and os.path.exists(src_f) and os.path.getsize(src_f) > 1000 else None
-    if esq and not .2 < esq['x_rel'] < .8: esq = None
+    con_foto = os.path.exists(src_f) and os.path.getsize(src_f) > 1000
+    esq = None
+    if mejor and con_foto:
+        # dónde está la arista en la foto: primero por los dos puntos de fuga; si no, por hacia dónde fugan
+        # las líneas a cada lado (se sabe que es esquina, solo falta encontrarla)
+        esq = esquina(src_f)
+        if esq and not .2 < esq['x_rel'] < .8: esq = None
+        if not esq:
+            esq = arista_esquina(src_f, (.65, .12))
+            if esq and not .1 < esq['x_rel'] < .9: esq = None
+            if esq: esq['por'] = 'pendientes'
+    usadas = set()
+    def _marca(segs):
+        for t_ in segs: usadas.add(tuple(np.round(t_[3], 1)))
+    def _libres(segs):
+        return [t_ for t_ in segs if tuple(np.round(t_[3], 1)) not in usadas]
+    def _tipo(clave, nombre, segs, norm, colores):
+        """Lado a otra calle sin foto: fachada tipo de Moguer con los colores y plantas de la casa."""
+        segs = _libres(segs)
+        if sum(math.hypot(t_[3][2] - t_[3][0], t_[3][3] - t_[3][1]) for t_ in segs) < 2.5: return
+        cX = segs[0][2]
+        tamX = {'asp': None, 'pared': list(colores['pared']), 'zocalo': list(colores['zocalo']), 'ok': False,
+                'sin_foto': True, 'esquina': True, 'calle': nombre}
+        poner_fachada(clave, ref, segs, norm, cX, tamX); _marca(segs)
     if esq:
         _, nombreB, segsB, normB, _, _ = mejor
         ptsA = [(t_[3][0], t_[3][1]) for t_ in segsA] + [(t_[3][2], t_[3][3]) for t_ in segsA]
@@ -293,16 +315,25 @@ for ref, partes_P in por_ref.items():
         a_izq = (lejosA[0] - C[0]) * der[0] + (lejosA[1] - C[1]) * der[1] < 0
         x = esq['x_rel']
         rA, rB = ((0, x + .02), (x - .02, 1)) if a_izq else ((x - .02, 1), (0, x + .02))
-        esquinas[ref] = {'calle': nombreA, 'otra_calle': nombreB, 'arista': round(x, 3)}
+        esquinas[ref] = {'calle': nombreA, 'otra_calle': nombreB, 'arista': round(x, 3), 'por': esq.get('por', 'fugas')}
         tamA = recortar(ref, c0['pl'], ref, rA)
-        if tamA: tamA['calle'] = nombreA; poner_fachada(ref, ref, segsA, normA, c0, tamA)
+        if tamA: tamA['calle'] = nombreA; poner_fachada(ref, ref, segsA, normA, c0, tamA); _marca(segsA)
         cB = segsB[0][2]
         tamB = recortar(ref, cB['pl'], ref + '-2', rB)
-        if tamB: tamB['calle'] = nombreB; poner_fachada(ref + '-2', ref, segsB, normB, cB, tamB)
-        continue
-    tam = recortar(ref, c0['pl'])
-    if tam: tam['calle'] = nombreA; poner_fachada(ref, ref, segsA, normA, c0, tam)
-print(ZONA, 'esquinas partidas:', len(esquinas))
+        if tamB: tamB['calle'] = nombreB; poner_fachada(ref + '-2', ref, _libres(segsB), normB, cB, tamB); _marca(segsB)
+        colores = tamA or tamB
+        extra_c = otras_c[1:]
+    else:
+        tam = recortar(ref, c0['pl'])
+        if tam: tam['calle'] = nombreA; poner_fachada(ref, ref, segsA, normA, c0, tam); _marca(segsA)
+        colores = tam
+        if mejor: esquinas_tipo[ref] = mejor[1]
+        extra_c = otras_c
+    # los demás lados de la casa que dan a otra calle: su fachada con los colores de la foto
+    for k, o in enumerate(extra_c):
+        if colores: _tipo(ref + '-' + str(k + 2 + bool(esq)), o[1], o[2], o[3], colores)
+print(ZONA, 'esquinas partidas:', len(esquinas), '(por pendientes: %d)' % sum(e['por'] == 'pendientes' for e in esquinas.values()),
+      'esquinas con el otro lado dibujado:', len(esquinas_tipo))
 
 # --- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía, asfalto en carreteras y
 # adoquín en las demás. Las texturas son comunes a todas las zonas (demo/suelo_*.jpg).

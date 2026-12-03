@@ -326,3 +326,47 @@ def enderezar(ruta, ancho_salida=768, area_min=.4, rango=None, cortar_suelo=True
             r['pared'], r['zocalo'] = colores(r['img'])
             r['suelo_cortado'] = int(y)
     return r
+
+
+def arista_esquina(ruta, umbral=(.72, .12)):
+    """Columna de la arista en la foto de una casa que ya se sabe (por el plano) que es de esquina.
+
+    Mirada desde fuera, la fachada de la izquierda de la arista fuga hacia la izquierda y la de la derecha
+    hacia la derecha: por encima del horizonte sus líneas horizontales (aleros, cornisas, balcones) bajan
+    hacia fuera, por debajo (zócalo, acera) suben hacia fuera. Se busca a la vez la fila del horizonte y la
+    columna que mejor deja cada línea en el lado hacia el que fuga. Devuelve None si la foto no lo deja claro
+    (sale una sola fachada) o {'x_rel', 'acuerdo', 'izq', 'der'} (izq/der: metros relativos de líneas)."""
+    im = Image.open(ruta).convert('RGB'); im.thumbnail((1280, 1280))
+    a = np.asarray(im); h, w = a.shape[:2]
+    s = segmentos(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY))
+    if len(s) < 10: return None
+    dx, dy = s[:, 2] - s[:, 0], s[:, 3] - s[:, 1]
+    ang = np.degrees(np.arctan2(dy, dx)); ang = (ang + 90) % 180 - 90          # -90..90, 0 = horizontal
+    sel = (np.abs(ang) > 2.5) & (np.abs(ang) < 40)                            # inclinadas, no verticales
+    s, ang = s[sel], ang[sel]
+    if len(s) < 8: return None
+    lon = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1])
+    xm, ym = (s[:, 0] + s[:, 2]) / 2, (s[:, 1] + s[:, 3]) / 2
+    pend = np.tan(np.radians(ang))                    # dy/dx en la imagen (y hacia abajo)
+    mejor = None
+    for h0 in np.linspace(h * .3, h * .85, 23):
+        # hacia el horizonte: por encima se baja (y crece), por debajo se sube. Fuga a la izquierda si para
+        # acercarse al horizonte hay que ir hacia la izquierda.
+        arriba = ym < h0
+        izq = np.where(arriba, pend < 0, pend > 0)
+        # las líneas muy cerca del horizonte casi no dicen nada
+        peso = lon * np.clip(np.abs(ym - h0) / (h * .08), 0, 1)
+        tot = peso.sum()
+        if tot <= 0: continue
+        for x in np.linspace(w * .03, w * .97, 95):
+            bien = peso[(xm < x) & izq].sum() + peso[(xm >= x) & ~izq].sum()
+            sc = bien / tot
+            if mejor is None or sc > mejor[0]:
+                pi = peso[(xm < x) & izq].sum() / tot; pd = peso[(xm >= x) & ~izq].sum() / tot
+                mejor = (sc, x, h0, pi, pd)
+    if mejor is None: return None
+    sc, x, h0, pi, pd = mejor
+    # tienen que salir las dos fachadas, con bastantes líneas cada una, y la columna explicarlas casi todas
+    if umbral and (sc < umbral[0] or min(pi, pd) < umbral[1]): return None
+    return {'x_rel': float(x / w), 'acuerdo': round(float(sc), 3), 'izq': round(float(pi), 3),
+            'der': round(float(pd), 3), 'horizonte': round(float(h0 / h), 3)}

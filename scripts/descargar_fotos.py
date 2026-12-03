@@ -9,6 +9,7 @@ hechas = fallos = 0
 for i, ref in enumerate(refs):
     fn = os.path.join(dest, ref + '.jpg')
     if os.path.exists(fn) and os.path.getsize(fn) > 1000: continue
+    if os.path.exists(fn + '.sin'): continue          # ya se pidió y el Catastro no la tiene
     for intento in range(3):
         try:
             with urllib.request.urlopen(BASE + ref, timeout=60) as r:
