@@ -335,6 +335,33 @@ for ref, partes_P in por_ref.items():
 print(ZONA, 'esquinas partidas:', len(esquinas), '(por pendientes: %d)' % sum(e['por'] == 'pendientes' for e in esquinas.values()),
       'esquinas con el otro lado dibujado:', len(esquinas_tipo))
 
+# --- casas con foto que no dan de frente a ninguna calle (campo, chalés retranqueados, calles que no están en
+# OpenStreetMap): la foto va en la pared exterior que mejor mira a la vía más cercana (scripts/libre.py)
+from libre import pared_libre
+_polys = [P for P, _ in APLANAR]; _arbol = STRtree(_polys)
+_vias = [c['ls'] for c in calles]
+puestas = {t_['ref'] for t_ in fotos.values()}
+n_libres = 0
+for ref, partes_P in por_ref.items():
+    if ref in puestas: continue
+    src_f = os.path.join(DAT, 'fotos', ref + '.jpg')
+    if not (os.path.exists(src_f) and os.path.getsize(src_f) > 1000): continue
+    ar = pared_libre(partes_P, _vias, _polys, _arbol)
+    if not ar: continue
+    segs, normales = [], {}
+    for ax, ay, bx, by, nx_, ny_, c in ar:
+        a_l, b_l = [round(ax - CX, 2), round(-(ay - CY), 2)], [round(bx - CX, 2), round(-(by - CY), 2)]
+        normales[(tuple(a_l), tuple(b_l))] = (nx_, -ny_)
+        segs.append((0, [a_l, b_l], c, (ax, ay, bx, by), (nx_, ny_)))
+    c0 = ar[0][6]
+    m = Point((ar[0][0] + ar[-1][2]) / 2, (ar[0][1] + ar[-1][3]) / 2)
+    via = min(calles, key=lambda c_: c_['ls'].distance(m)) if calles else None
+    tam = recortar(ref, c0['pl'])
+    if tam:
+        tam['calle'] = (via['nombre'] or via['tipo']) if via else ''; tam['libre'] = True
+        poner_fachada(ref, ref, segs, normales, c0, tam); n_libres += 1
+print(ZONA, 'fotos en la pared que mira a la vía (sin calle pegada):', n_libres)
+
 # --- suelos de las calles (scripts/suelos.py): el dibujo de la calle Andalucía, asfalto en carreteras y
 # adoquín en las demás. Las texturas son comunes a todas las zonas (demo/suelo_*.jpg).
 from suelos import anchos, cinta

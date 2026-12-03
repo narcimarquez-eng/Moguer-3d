@@ -419,7 +419,9 @@ const elementos = [];
 // la cámara empieza en la calle que da nombre a la zona (o la más larga)
 const largo = c => c.p.reduce((s, p, i) => i ? s + Math.hypot(p[0] - c.p[i - 1][0], p[1] - c.p[i - 1][1]) : 0, 0);
 const calle = esc.calles.filter(c => c.nombre === ZONA.calle).sort((a, b) => largo(b) - largo(a))[0]
-  || esc.calles.filter(c => c.ancho).sort((a, b) => largo(b) - largo(a))[0];
+  || esc.calles.filter(c => c.ancho).sort((a, b) => largo(b) - largo(a))[0]
+  || esc.calles.slice().sort((a, b) => largo(b) - largo(a))[0]
+  || { p: [[(esc.caja[0] + esc.caja[2]) / 2, (esc.caja[1] + esc.caja[3]) / 2], [(esc.caja[0] + esc.caja[2]) / 2 + 1, (esc.caja[1] + esc.caja[3]) / 2]] };   // zona sin calles: el centro
 const medio = calle.p[Math.floor(calle.p.length / 2)];
 let modo = 'vuelo';
 const orb = { t: new THREE.Vector3(medio[0], cota(medio[0], medio[1]), medio[1]), dist: 140, yaw: 0.6, pitch: 0.55 };
@@ -797,6 +799,24 @@ async function cargarFondo() {
     gw.setAttribute('position', new THREE.Float32BufferAttribute(W.pos, 3)); gw.setAttribute('color', new THREE.Float32BufferAttribute(W.col, 3));
     gw.computeVertexNormals();
     const mw = new THREE.Mesh(gw, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); mw.castShadow = true; scene.add(mw);
+    // fotos de fachada de las casas sueltas (scripts/fondo_fotos.py), en la pared que mira al camino
+    for (const fa of F.fachadas || []) {
+      const t = await tex(b64url(fa.img, 'image/webp'));
+      t.wrapS = THREE.RepeatWrapping;
+      const total = fa.segs.reduce((s, [a, b, c, d]) => s + Math.hypot(c - a, d - b), 0);
+      const y0 = fa.b - 1.2, y1 = y0 + fa.alto, ox = fa.n[0] * .06, oz = -fa.n[1] * .06;
+      const pos = [], uvs = []; let u = 0;
+      for (const [a, b, c, d] of fa.segs) {
+        const L = Math.hypot(c - a, d - b), u1 = u + L / total * fa.veces;
+        const p0 = [a - CX + ox, -(b - CY) + oz], p1 = [c - CX + ox, -(d - CY) + oz];
+        pos.push(p0[0], y0, p0[1], p1[0], y0, p1[1], p1[0], y1, p1[1], p0[0], y0, p0[1], p1[0], y1, p1[1], p0[0], y1, p0[1]);
+        uvs.push(u, 0, u1, 0, u1, 1, u, 0, u1, 1, u, 1); u = u1;
+      }
+      const gf = new THREE.BufferGeometry();
+      gf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gf.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      gf.computeVertexNormals();
+      scene.add(new THREE.Mesh(gf, new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide })));
+    }
   } catch (err) { console.warn('sin fondo', err); }
 }
 
