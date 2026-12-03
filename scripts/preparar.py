@@ -348,6 +348,13 @@ fo = os.path.join(DAT, 'orto', ZONA + '.jpg'); os.makedirs(os.path.dirname(fo), 
 if not os.path.exists(fo):
     url = ('https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage'
            f'&STYLES=&CRS=EPSG:25829&BBOX={E0},{N0},{E1},{N1}&WIDTH={int((E1 - E0) * 4)}&HEIGHT={int((N1 - N0) * 4)}&FORMAT=image/jpeg')
-    open(fo, 'wb').write(urllib.request.urlopen(url, timeout=180).read())
+    import time
+    for intento in range(4):                      # el IGN a veces devuelve un 502: se reintenta
+        try:
+            datos = urllib.request.urlopen(url, timeout=180).read()
+            if datos[:2] == b'\xff\xd8': open(fo, 'wb').write(datos); break
+        except Exception as e:
+            print('ortofoto: reintento', intento + 1, e)
+        time.sleep(10 * (intento + 1))
 Image.open(fo).save(os.path.join(OUT, 'orto.jpg'), quality=82)
 print(ZONA, len(casas), 'partes de casa,', n_fach, 'fachadas; rejilla', nx, 'x', ny)

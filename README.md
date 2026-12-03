@@ -2,6 +2,16 @@
 
 Recreación en 3D del pueblo de Moguer (Huelva) para usarla en juegos.
 
+## Todo el pueblo
+
+El pueblo está dividido en 19 zonas de 300 × 300 m (`demo/zonas.json`), con unas 4.000 fachadas a la calle y 3.062 fotos del Catastro. El visor (`demo/index.html`) tiene un menú para elegir la zona; la dirección `#z5-7` abre esa zona directamente.
+
+Para rehacerlo todo:
+
+1. `scripts/descargar_fotos.py refs.json fotos/`: baja las fotos de fachada, una por segundo (se puede cortar y volver a lanzar).
+2. `scripts/preparar_todo.py 4`: prepara las 19 zonas, 4 a la vez (`scripts/preparar.py <zona>` hace una). Es el proceso de la calle Andalucía generalizado: cada parcela va a la calle de su fachada más larga, las esquinas se parten entre calles cualesquiera, las casas sin foto llevan una fachada tipo, y el suelo es el dibujo de cuadrados en la calle Andalucía, asfalto en las carreteras y adoquín en el resto. La salida va a `demo/zonas/<zona>/`, que no se guarda en el repositorio.
+3. `scripts/empaquetar.py`: junta las fotos de cada zona en tres JSON y las comprime, para que el pueblo entero quepa en una página (256 MB como mucho).
+
 ## Prueba: calle Andalucía
 
 `demo/` es una primera prueba en un recuadro de 320 × 320 m alrededor de la calle Andalucía:

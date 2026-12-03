@@ -297,25 +297,30 @@ for (const [ci, c] of esc.casas.entries()) {
   m.userData.rangos = rangosT;
   scene.add(m); tocables.push(m);
 }
+// las fotos de la zona vienen empaquetadas en JSON (base64): se convierten en direcciones blob: para cargarlas
+async function cargarPaquete(nombre, tipo) {
+  const out = {};
+  try {
+    const j = await (await fetch(BASE + nombre)).json();
+    for (const [k, b64] of Object.entries(j)) out[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type: tipo }));
+  } catch (e) { console.warn('sin', nombre, e); }
+  return out;
+}
+const FOTO = await cargarPaquete('fotos.json', 'image/webp');
+let COMPARAR = null, ORIG = null;                     // se cargan cuando hacen falta
 const fotoMallas = [];
 await Promise.all([...fotosGeo].map(async ([ref, d]) => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
   g.computeVertexNormals();
-  const t = await tex(`${BASE}fotos/${ref}.webp`);
-  t.wrapS = THREE.RepeatWrapping;
+  const t = FOTO[ref] ? await tex(FOTO[ref]) : null;
+  if (t) t.wrapS = THREE.RepeatWrapping;
   // el cielo de la foto es transparente: el muro acaba con la silueta real de la casa
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, alphaTest: 0.5 }));
   m.receiveShadow = true;
   m.userData.blanco = new THREE.MeshLambertMaterial({ color: d.pared, side: THREE.DoubleSide });
   m.userData.foto = m.material;
-  // fachada borrosa: la textura es la arreglada en Python; la foto original, para comparar
-  if (esc.fotos[ref] && esc.fotos[ref].arreglada) {
-    const t0 = await tex(`${BASE}fotos/${ref}.foto.webp`);
-    m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
-    if (t0) t0.wrapS = THREE.RepeatWrapping;
-  }
   m.userData.ci = esc.casas.findIndex(c => (c.fach || []).some(F => F.foto === ref));
   m.userData.clave = ref;
   scene.add(m); fotoMallas.push(m); tocables.push(m);
@@ -402,7 +407,17 @@ function ponMateriales() {
   for (const m of fotoMallas)
     m.material = !conFotos ? m.userData.blanco : (!arregladas && m.userData.original) ? m.userData.original : m.userData.foto;
 }
-$('#bBorrosas').onclick = () => {
+$('#bBorrosas').onclick = async () => {
+  // las fotos originales de las fachadas mejoradas o simuladas se cargan la primera vez que se piden
+  if (!COMPARAR) {
+    $('#bBorrosas').textContent = 'Cargando fotos…';
+    COMPARAR = await cargarPaquete('fotos_foto.json', 'image/webp');
+    for (const m of fotoMallas) {
+      const u = COMPARAR[m.userData.clave]; if (!u) continue;
+      const t0 = await tex(u); if (t0) t0.wrapS = THREE.RepeatWrapping;
+      m.userData.original = new THREE.MeshLambertMaterial({ map: t0, side: THREE.DoubleSide, alphaTest: 0.5 });
+    }
+  }
   arregladas = !arregladas; $('#bBorrosas').textContent = `Borrosas: ${arregladas ? 'Python' : 'foto'}`;
   $('#bBorrosas').classList.toggle('off', !arregladas); ponMateriales();
 };
@@ -420,7 +435,7 @@ ponModo('vuelo');
 // para capturas: ?cam=x,z,yaw,pitch[,alt] pone la vista a pie
 const qs = new URLSearchParams(location.search);
 if (qs.get('cam')) { const [x, zz, yw, pt] = qs.get('cam').split(',').map(Number); ponModo('pie'); pie.p.set(x, 0, zz); pie.yaw = yw; pie.pitch = pt; }
-if (qs.get('orig')) { arregladas = false; ponMateriales(); }
+if (qs.get('orig')) $('#bBorrosas').click();
 if (qs.get('orb')) { const [x, zz, d, yw, pt] = qs.get('orb').split(',').map(Number); orb.t.set(x, cota(x, zz), zz); orb.dist = d; orb.yaw = yw; orb.pitch = pt; }
 
 // ---------- editor de casas: tocar una casa, ver su referencia y sus fotos, corregir balcones y huecos, guardar
@@ -485,7 +500,7 @@ function abrir(ci, claveTocada) {
     ed.V = info.v;
     ed.elementos = guardada && guardada.elementos ? guardada.elementos.map(e => ({ ...e })) : detectados(info);
     $('#edImg').onload = () => dibujar();
-    $('#edImg').src = `${BASE}fotos/${clave}.webp`;
+    $('#edImg').src = FOTO[clave] || '';
   }
   $('#edNota').value = ed.nota;
   ed.modo = guardada ? guardada.modo || '' : '';
@@ -588,8 +603,9 @@ $('#edTipo').onchange = () => {
 };
 
 // --- fotos: la de la casa y las de las parcelas cercanas (las originales del Catastro, sin enderezar)
-function miniaturas() {
+async function miniaturas() {
   const caja = $('#edMinis'); caja.replaceChildren();
+  if (!ORIG) { caja.textContent = 'Cargando fotos del Catastro…'; ORIG = await cargarPaquete('fotos_orig.json', 'image/jpeg'); caja.replaceChildren(); }
   const yo = sel.c.ref ? centroRef[sel.c.ref] : centro(sel.c);
   const lista = Object.keys(esc.originales).filter(k => centroRef[k])
     .map(k => [k, Math.hypot(centroRef[k][0] - yo[0], centroRef[k][1] - yo[1])])
@@ -597,7 +613,7 @@ function miniaturas() {
   if (!lista.length) { caja.textContent = 'No hay fotos descargadas cerca de esta casa.'; }
   for (const [k, d] of lista) {
     const f = document.createElement('figure'), im = document.createElement('img'), cap = document.createElement('figcaption');
-    im.src = `${BASE}fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de ${k}`; im.loading = 'lazy';
+    im.src = ORIG[k] || ''; im.alt = `Foto del Catastro de ${k}`; im.loading = 'lazy';
     cap.textContent = k === sel.ref ? 'la suya' : `${k.slice(0, 7)} · ${d.toFixed(0)} m`;
     f.append(im, cap); f.dataset.ref = k; f.onclick = () => verGrande(k, d); caja.appendChild(f);
   }
@@ -609,7 +625,7 @@ let vista = null;
 function verGrande(k, d) {
   vista = k;
   document.querySelectorAll('#edMinis figure').forEach(f => f.classList.toggle('sel', f.dataset.ref === k));
-  const im = document.createElement('img'); im.src = `${BASE}fotos/orig/${k}.jpg`; im.alt = `Foto del Catastro de la parcela ${k}`;
+  const im = document.createElement('img'); im.src = ORIG[k] || ''; im.alt = `Foto del Catastro de la parcela ${k}`;
   const p = document.createElement('div'); p.className = 'dato'; p.textContent = k === sel.ref ? `Foto original de esta parcela (${k})` : `Parcela ${k}, a ${d.toFixed(0)} m`;
   $('#edGrande').replaceChildren(im, p);
   $('#edUsar').disabled = false;
