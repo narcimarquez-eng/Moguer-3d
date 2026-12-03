@@ -164,7 +164,8 @@ for f in feats:
     c = {'ref': pr['ref'], 'pl': pr['plantas'], 'b': round(base, 2), 'b0': round(base0, 2), 'h': round(alto, 2),
          'r': [[round(x - CX, 2), round(-(y - CY), 2)] for x, y in ring[:-1]]}
     APLANAR.append((P, base))
-    if not caja_z.contains(P.centroid): c['fuera'] = True
+    _ct = P.centroid
+    if not (Z0 <= _ct.x < Z1 and ZN0 <= _ct.y < ZN1): c['fuera'] = True     # misma regla que las casillas (borde de abajo e izquierdo dentro)
     casas.append(c)
     if pr['ref'] and not c.get('fuera'): por_ref.setdefault(pr['ref'], []).append((P, c, ring))
 

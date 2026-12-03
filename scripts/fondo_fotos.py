@@ -42,9 +42,12 @@ for ref, partes in sorted(por_ref.items()):
     if not ar: continue
     pl = max(p[1]['pl'] for p in partes)
     r = enderezar(src)
-    if not r['ok']: continue
-    z = zonas(r['img'], pl)
-    img = z['rgba']; img.thumbnail((512, 512))
+    if r['ok']:
+        z = zonas(r['img'], pl); img = z['rgba']
+    else:
+        # la foto no se puede poner de frente: va tal cual, sin el cielo
+        r['img'] = Image.open(src).convert('RGB'); z = zonas(r['img'], pl); img = z['rgba']
+    img.thumbnail((512, 512))
     buf = io.BytesIO(); img.save(buf, 'WEBP', quality=70)
     alto = float(z['v'][-1][1])
     ancho = sum(math.hypot(a[2] - a[0], a[3] - a[1]) for a in ar)

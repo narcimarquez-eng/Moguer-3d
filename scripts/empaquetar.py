@@ -17,7 +17,7 @@ for z in zonas:
     for f in sorted(glob.glob(os.path.join(d, '*.webp'))):
         n = os.path.basename(f)
         if n.endswith('.foto.webp'): com[n[:-10]] = webp(f, 50, 400)
-        else: fot[n[:-5]] = webp(f, 72, 900)
+        else: fot[n[:-5]] = webp(f, 64, 820)
     for f in sorted(glob.glob(os.path.join(d, 'orig', '*.jpg'))):
         im = Image.open(f).convert('RGB'); im.thumbnail((256, 256)); buf = io.BytesIO(); im.save(buf, 'JPEG', quality=48)
         ori[os.path.basename(f)[:-4]] = base64.b64encode(buf.getvalue()).decode()
