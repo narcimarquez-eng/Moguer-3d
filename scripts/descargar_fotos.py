@@ -1,7 +1,7 @@
 """Descarga las fotos de fachada del Catastro de una lista de parcelas, a través de catastro.php del visor
 de meteohuelva.es, despacio (una por segundo) para no cargar el servidor. Se puede cortar y volver a lanzar:
 salta las que ya están. Uso: python3 descargar_fotos.py refs.json carpeta_destino"""
-import json, os, sys, time, urllib.request
+import json, os, sys, time, urllib.request, urllib.error
 BASE = 'https://www.meteohuelva.es/moguer/visor/catastro.php?foto='
 refs, dest = json.load(open(sys.argv[1])), sys.argv[2]
 os.makedirs(dest, exist_ok=True)
@@ -18,6 +18,10 @@ for i, ref in enumerate(refs):
             else:
                 open(fn + '.sin', 'w').write(tipo); fallos += 1
             break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:                    # el Catastro no tiene foto de esa parcela: no se reintenta
+                open(fn + '.sin', 'w').write('404'); fallos += 1; break
+            time.sleep(5 * (intento + 1))
         except Exception as e:
             time.sleep(5 * (intento + 1))
     else:
